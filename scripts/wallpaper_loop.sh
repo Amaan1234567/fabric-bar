@@ -2,5 +2,5 @@
 
 while true; do
     sleep 600
-    $HOME/Scripts/wallpaper_change.sh
+    $HOME/fabric-bar/scripts/wallpaper_change.sh
 done
