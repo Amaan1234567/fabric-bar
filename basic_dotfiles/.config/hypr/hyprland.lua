@@ -55,8 +55,8 @@ end)
 -- ==========================================
 hl.on("hyprland.start", function()
     hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
-    hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
-    hl.exec_cmd("dbus-update-activation-environment --systemd --all")
+    hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE")
+    hl.exec_cmd("systemctl --user start hyprland-session.target")
     hl.exec_cmd("awww-daemon && sleep 2 && " .. home .. "/fabric-bar/scripts/wallpaper_change.sh")
     hl.exec_cmd("hypridle")
     hl.exec_cmd(home .. "/fabric-bar/scripts/start.sh && sleep 2 && aplay " .. home .."/fabric-bar/assets/startup_sound.wav")
@@ -138,7 +138,6 @@ load_override("theme", function()
         cursor = { no_hardware_cursors = true },
         render = {
             new_render_scheduling = true,
-            direct_scanout = 1,
         },
         -- debug = { vfr = true }
     })
