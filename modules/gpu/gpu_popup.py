@@ -40,7 +40,7 @@ class GpuPopup(PopupWindow):
         super().__init__(
             parent=parent,
             pointing_to=pointing_to,
-            origin=kwargs.pop("origin", "top-left"),
+            origin=kwargs.pop("origin", "top"),
             open_config=open_cfg,
             close_config=close_cfg,
             hide_on_close_complete=True,
