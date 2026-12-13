@@ -52,6 +52,30 @@ def cubic_bezier_ease(x1, y1, x2, y2, u):
     return _sample_bezier(0.0, y1, y2, 1.0, t)
 
 
+class BezierLUT:
+    """Cached lookup table for fast per-frame cubic Bezier evaluation."""
+
+    def __init__(self, bezier, samples=256):
+        self.bezier = tuple(bezier)
+        self.samples = max(16, int(samples))
+        x1, y1, x2, y2 = self.bezier
+        self._table = [
+            cubic_bezier_ease(x1, y1, x2, y2, i / self.samples)
+            for i in range(self.samples + 1)
+        ]
+
+    def eval(self, u):
+        u = max(0.0, min(1.0, u))
+        if u == 0.0 or u == 1.0:
+            return u
+        pos = u * self.samples
+        idx = min(self.samples - 1, int(pos))
+        frac = pos - idx
+        v0 = self._table[idx]
+        v1 = self._table[idx + 1]
+        return v0 + (v1 - v0) * frac
+
+
 VALID_ORIGINS = {
     "top",
     "bottom",
@@ -71,33 +95,36 @@ VALID_CLIP_MODES = {
     "diagonal",
     "blinds",
     "split-v",
+    "angle",
 }
 
 DEFAULT_OPEN_CONFIG = {
     "duration_ms": 500,
-    "bezier": (0.34, 1.45, 0.64, 1.0),
-    "clip_mode": "rounded",       # "rect", "rounded", "circle", "diagonal", "blinds", "split-v"
+    "bezier": (0.22, 1.25, 0.36, 1.0),
+    "clip_mode": "rounded",       # "rect", "rounded", "circle", "diagonal", "blinds", "split-v", "angle"
+    "angle_deg": 35.0,            # Used when clip_mode == "angle"
     "corner_radius": 16.0,
     "blinds_count": 6,
     "scale_from": 0.90,
     "scale_to": 1.0,
     "slide_offset": 24.0,
-    "edge_glow": True,            # Subtle leading-edge accent highlight while animating
+    "edge_glow": False,           # Subtle leading-edge accent highlight while animating
     "glow_color": (0.53, 0.75, 0.82, 0.85),
     "fade": False,
-    "reverse_on_close": False,
+    "reverse_on_close": True,
 }
 
 DEFAULT_CLOSE_CONFIG = {
     "duration_ms": 320,
     "bezier": (0.4, 0.0, 1.0, 1.0),
     "clip_mode": "rounded",
+    "angle_deg": 35.0,
     "corner_radius": 16.0,
     "blinds_count": 6,
     "scale_from": 1.0,
     "scale_to": 0.94,
     "slide_offset": 14.0,
-    "edge_glow": True,
+    "edge_glow": False,
     "glow_color": (0.53, 0.75, 0.82, 0.6),
     "fade": True,
 }
@@ -123,7 +150,7 @@ class LayerSurfaceRevealer(Gtk.Window):
         origin="bottom-right",
         open_config=None,
         close_config=None,
-        interval_sec=5,
+        interval_sec=3,
         namespace="cairo-layer-revealer",
     ):
         super().__init__()
@@ -149,6 +176,10 @@ class LayerSurfaceRevealer(Gtk.Window):
         self.close_cfg = {**DEFAULT_CLOSE_CONFIG, **(close_config or {})}
         self._validate_cfg(self.open_cfg)
         self._validate_cfg(self.close_cfg)
+
+        self._lut_cache = {}
+        self._rebuild_luts()
+
         self.interval_sec = interval_sec
 
         self.progress = 0.0
@@ -188,25 +219,40 @@ class LayerSurfaceRevealer(Gtk.Window):
         if self.interval_sec and self.interval_sec > 0:
             self._timer_id = GLib.timeout_add_seconds(self.interval_sec, self._on_auto_toggle)
 
+    def _get_lut(self, bezier):
+        key = tuple(bezier)
+        lut = self._lut_cache.get(key)
+        if lut is None:
+            lut = BezierLUT(key)
+            self._lut_cache[key] = lut
+        return lut
+
+    def _rebuild_luts(self):
+        self._lut_cache.clear()
+        self._get_lut(self.open_cfg["bezier"])
+        self._get_lut(self.close_cfg["bezier"])
+
     def _validate_cfg(self, cfg):
         mode = cfg.get("clip_mode")
         if mode not in VALID_CLIP_MODES:
             raise ValueError(f"Invalid clip_mode '{mode}'. Expected one of {sorted(VALID_CLIP_MODES)}")
 
     def _active_cfg(self):
-        if self.revealed or self.open_cfg.get("reverse_on_close", False):
+        if self.revealed or self.open_cfg.get("reverse_on_close", True):
             return self.open_cfg
         return self.close_cfg
 
     def set_open_config(self, **kwargs):
         self.open_cfg.update(kwargs)
         self._validate_cfg(self.open_cfg)
+        self._rebuild_luts()
         self._update_label()
         self.queue_draw()
 
     def set_close_config(self, **kwargs):
         self.close_cfg.update(kwargs)
         self._validate_cfg(self.close_cfg)
+        self._rebuild_luts()
         self.queue_draw()
 
     def set_origin(self, origin):
@@ -228,6 +274,9 @@ class LayerSurfaceRevealer(Gtk.Window):
         if self._timer_id is not None:
             GLib.source_remove(self._timer_id)
             self._timer_id = None
+        if self.tick_id is not None:
+            self.remove_tick_callback(self.tick_id)
+            self.tick_id = None
         Gtk.main_quit()
 
     def _on_realize(self, widget):
@@ -266,9 +315,9 @@ class LayerSurfaceRevealer(Gtk.Window):
             self.tick_id = self.add_tick_callback(self._on_tick)
 
     def _eval_curve(self, cfg, raw_t, is_reverse=False):
-        x1, y1, x2, y2 = cfg["bezier"]
+        lut = self._get_lut(cfg["bezier"])
         u = (1.0 - raw_t) if is_reverse else raw_t
-        return cubic_bezier_ease(x1, y1, x2, y2, u)
+        return lut.eval(u)
 
     def _on_tick(self, widget, frame_clock):
         now = GLib.get_monotonic_time()
@@ -292,7 +341,7 @@ class LayerSurfaceRevealer(Gtk.Window):
                 self.shift_factor = 0.0
                 self.alpha = 1.0
 
-        elif self.open_cfg.get("reverse_on_close", False):
+        elif self.open_cfg.get("reverse_on_close", True):
             cfg = self.open_cfg
             duration = max(1, cfg["duration_ms"])
             raw_t = min(1.0, elapsed_ms / duration)
@@ -354,6 +403,20 @@ class LayerSurfaceRevealer(Gtk.Window):
         }
         return mapping.get(self.origin, (width * 0.5, height * 0.5, 0.0, 0.0))
 
+    def _angle_wipe_data(self, width, height, angle_deg, p):
+        theta = math.radians(angle_deg)
+        ux, uy = math.cos(theta), math.sin(theta)
+        nx, ny = -uy, ux
+
+        corners = [(0.0, 0.0), (width, 0.0), (0.0, height), (width, height)]
+        projections = [cx * ux + cy * uy for cx, cy in corners]
+        p_min = min(projections)
+        p_max = max(projections)
+
+        cutoff = p_min + (p_max - p_min) * p
+        lx, ly = ux * cutoff, uy * cutoff
+        return ux, uy, nx, ny, lx, ly
+
     def _build_clip_path(self, cr, width, height, ax, ay, cfg):
         """Construct the Cairo path for the active clip_mode without applying cr.clip() yet."""
         mode = cfg["clip_mode"]
@@ -406,7 +469,6 @@ class LayerSurfaceRevealer(Gtk.Window):
             cr.arc(ax, ay, max_r * p, 0.0, 2.0 * math.pi)
 
         elif mode == "diagonal":
-            # Sweeps diagonally from top-left toward bottom-right
             span = (width + height) * p
             cr.move_to(0.0, 0.0)
             cr.line_to(span, 0.0)
@@ -430,6 +492,20 @@ class LayerSurfaceRevealer(Gtk.Window):
             if half_h > 0.0:
                 cr.rectangle(0.0, 0.0, width, half_h)
                 cr.rectangle(0.0, height - half_h, width, half_h)
+
+        elif mode == "angle":
+            ux, uy, nx, ny, lx, ly = self._angle_wipe_data(
+                width, height, cfg.get("angle_deg", 35.0), p
+            )
+            reach = math.hypot(width, height) * 2.0
+            back_x = lx - ux * reach
+            back_y = ly - uy * reach
+
+            cr.move_to(back_x + nx * reach, back_y + ny * reach)
+            cr.line_to(lx + nx * reach, ly + ny * reach)
+            cr.line_to(lx - nx * reach, ly - ny * reach)
+            cr.line_to(back_x - nx * reach, back_y - ny * reach)
+            cr.close_path()
 
     def on_draw(self, widget, cr):
         width = widget.get_allocated_width()
@@ -469,14 +545,25 @@ class LayerSurfaceRevealer(Gtk.Window):
 
         cr.restore()
 
-        # Leading-edge glow while actively animating
         if self._animating and cfg.get("edge_glow", False) and 0.0 < self.progress < 1.0:
             gr, gg, gb, ga = cfg.get("glow_color", (0.53, 0.75, 0.82, 0.85))
             cr.save()
-            self._build_clip_path(cr, width, height, ax, ay, cfg)
             cr.set_source_rgba(gr, gg, gb, ga)
             cr.set_line_width(2.5)
-            cr.stroke()
+
+            if cfg["clip_mode"] == "angle":
+                p = max(0.0, min(1.0, self.progress))
+                _, _, nx, ny, lx, ly = self._angle_wipe_data(
+                    width, height, cfg.get("angle_deg", 35.0), p
+                )
+                span = math.hypot(width, height)
+                cr.move_to(lx - nx * span, ly - ny * span)
+                cr.line_to(lx + nx * span, ly + ny * span)
+                cr.stroke()
+            else:
+                self._build_clip_path(cr, width, height, ax, ay, cfg)
+                cr.stroke()
+
             cr.restore()
 
         return True
@@ -489,6 +576,7 @@ if __name__ == "__main__":
             "duration_ms": 550,
             "bezier": (0.22, 1.25, 0.36, 1.0),
             "clip_mode": "rounded",
+            "angle_deg": 35.0,
             "corner_radius": 18.0,
             "blinds_count": 6,
             "scale_from": 0.90,
@@ -498,16 +586,17 @@ if __name__ == "__main__":
             "fade": False,
             "reverse_on_close": True,
         },
-        # close_config={
-        #     "duration_ms": 340,
-        #     "bezier": (0.4, 0.0, 1.0, 1.0),
-        #     "clip_mode": "circle",
-        #     "scale_from": 1.0,
-        #     "scale_to": 0.94,
-        #     "slide_offset": 16.0,
-        #     "edge_glow": False,
-        #     "fade": True,
-        # },
+        close_config={
+            "duration_ms": 340,
+            "bezier": (0.4, 0.0, 1.0, 1.0),
+            "clip_mode": "circle",
+            "angle_deg": 35.0,
+            "scale_from": 1.0,
+            "scale_to": 0.94,
+            "slide_offset": 16.0,
+            "edge_glow": False,
+            "fade": True,
+        },
         interval_sec=3,
     )
     win.show_all()
