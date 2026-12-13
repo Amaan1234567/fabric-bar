@@ -1,3 +1,4 @@
+import math
 import cairo
 import gi
 
@@ -63,24 +64,57 @@ VALID_ORIGINS = {
     "center",
 }
 
+VALID_CLIP_MODES = {
+    "rect",
+    "rounded",
+    "circle",
+    "diagonal",
+    "blinds",
+    "split-v",
+}
+
 DEFAULT_OPEN_CONFIG = {
     "duration_ms": 500,
     "bezier": (0.34, 1.45, 0.64, 1.0),
-    "scale_from": 0.88,
+    "clip_mode": "rounded",       # "rect", "rounded", "circle", "diagonal", "blinds", "split-v"
+    "corner_radius": 16.0,
+    "blinds_count": 6,
+    "scale_from": 0.90,
     "scale_to": 1.0,
-    "slide_offset": 28.0,
+    "slide_offset": 24.0,
+    "edge_glow": True,            # Subtle leading-edge accent highlight while animating
+    "glow_color": (0.53, 0.75, 0.82, 0.85),
     "fade": False,
-    "reverse_on_close": True,  # True = exact reverse of open curve; False = use close_config directly
+    "reverse_on_close": False,
 }
 
 DEFAULT_CLOSE_CONFIG = {
-    "duration_ms": 300,
+    "duration_ms": 320,
     "bezier": (0.4, 0.0, 1.0, 1.0),
+    "clip_mode": "rounded",
+    "corner_radius": 16.0,
+    "blinds_count": 6,
     "scale_from": 1.0,
     "scale_to": 0.94,
-    "slide_offset": 16.0,
+    "slide_offset": 14.0,
+    "edge_glow": True,
+    "glow_color": (0.53, 0.75, 0.82, 0.6),
     "fade": True,
 }
+
+
+def _build_rounded_rect_path(cr, x, y, w, h, r):
+    r = max(0.0, min(r, abs(w) * 0.5, abs(h) * 0.5))
+    cr.new_path()
+    if r <= 0.0 or w <= 0.0 or h <= 0.0:
+        cr.rectangle(x, y, w, h)
+        return
+    cr.new_sub_path()
+    cr.arc(x + w - r, y + r, r, -math.pi * 0.5, 0.0)
+    cr.arc(x + w - r, y + h - r, r, 0.0, math.pi * 0.5)
+    cr.arc(x + r, y + h - r, r, math.pi * 0.5, math.pi)
+    cr.arc(x + r, y + r, r, math.pi, math.pi * 1.5)
+    cr.close_path()
 
 
 class LayerSurfaceRevealer(Gtk.Window):
@@ -96,7 +130,7 @@ class LayerSurfaceRevealer(Gtk.Window):
         if origin not in VALID_ORIGINS:
             raise ValueError(f"Invalid origin '{origin}'. Expected one of {sorted(VALID_ORIGINS)}")
 
-        self.set_default_size(360, 220)
+        self.set_default_size(380, 240)
         self.set_app_paintable(True)
         self.connect("destroy", self._on_destroy)
 
@@ -113,15 +147,16 @@ class LayerSurfaceRevealer(Gtk.Window):
         self.origin = origin
         self.open_cfg = {**DEFAULT_OPEN_CONFIG, **(open_config or {})}
         self.close_cfg = {**DEFAULT_CLOSE_CONFIG, **(close_config or {})}
+        self._validate_cfg(self.open_cfg)
+        self._validate_cfg(self.close_cfg)
         self.interval_sec = interval_sec
 
-        # Current visual animation state
         self.progress = 0.0
         self.scale = self.open_cfg["scale_from"]
-        self.shift_factor = 1.0  # 1.0 = full slide_offset away from rest, 0.0 = at rest
+        self.shift_factor = 1.0
         self.alpha = 1.0
+        self._animating = False
 
-        # Snapshot at the moment a transition starts
         self._start_progress = 0.0
         self._start_scale = self.scale
         self._start_shift_factor = self.shift_factor
@@ -138,11 +173,11 @@ class LayerSurfaceRevealer(Gtk.Window):
         box.set_margin_start(24)
         box.set_margin_end(24)
 
-        label = Gtk.Label(label=f"Origin: {self.origin}")
+        self.status_label = Gtk.Label(label=f"Origin: {self.origin} | Mode: {self.open_cfg['clip_mode']}")
         btn = Gtk.Button(label="Toggle Now")
         btn.connect("clicked", lambda _: self.toggle())
 
-        box.pack_start(label, False, False, 0)
+        box.pack_start(self.status_label, False, False, 0)
         box.pack_start(btn, False, False, 0)
         self.add(box)
 
@@ -153,17 +188,37 @@ class LayerSurfaceRevealer(Gtk.Window):
         if self.interval_sec and self.interval_sec > 0:
             self._timer_id = GLib.timeout_add_seconds(self.interval_sec, self._on_auto_toggle)
 
+    def _validate_cfg(self, cfg):
+        mode = cfg.get("clip_mode")
+        if mode not in VALID_CLIP_MODES:
+            raise ValueError(f"Invalid clip_mode '{mode}'. Expected one of {sorted(VALID_CLIP_MODES)}")
+
+    def _active_cfg(self):
+        if self.revealed or self.open_cfg.get("reverse_on_close", False):
+            return self.open_cfg
+        return self.close_cfg
+
     def set_open_config(self, **kwargs):
         self.open_cfg.update(kwargs)
+        self._validate_cfg(self.open_cfg)
+        self._update_label()
+        self.queue_draw()
 
     def set_close_config(self, **kwargs):
         self.close_cfg.update(kwargs)
+        self._validate_cfg(self.close_cfg)
+        self.queue_draw()
 
     def set_origin(self, origin):
         if origin not in VALID_ORIGINS:
             raise ValueError(f"Invalid origin '{origin}'")
         self.origin = origin
+        self._update_label()
         self.queue_draw()
+
+    def _update_label(self):
+        if hasattr(self, "status_label"):
+            self.status_label.set_text(f"Origin: {self.origin} | Mode: {self.open_cfg['clip_mode']}")
 
     def _on_auto_toggle(self):
         self.toggle()
@@ -205,6 +260,7 @@ class LayerSurfaceRevealer(Gtk.Window):
         self._start_scale = self.scale
         self._start_shift_factor = self.shift_factor
         self._start_alpha = self.alpha
+        self._animating = True
 
         if self.tick_id is None:
             self.tick_id = self.add_tick_callback(self._on_tick)
@@ -224,7 +280,6 @@ class LayerSurfaceRevealer(Gtk.Window):
             raw_t = min(1.0, elapsed_ms / duration)
             eased = self._eval_curve(cfg, raw_t, is_reverse=False)
 
-            # Opening goes from current state -> target open state (progress=1, scale=scale_to, shift=0, alpha=1)
             self.progress = self._start_progress + (1.0 - self._start_progress) * eased
             self.scale = self._start_scale + (cfg["scale_to"] - self._start_scale) * eased
             self.shift_factor = self._start_shift_factor * (1.0 - eased)
@@ -237,8 +292,7 @@ class LayerSurfaceRevealer(Gtk.Window):
                 self.shift_factor = 0.0
                 self.alpha = 1.0
 
-        elif self.open_cfg.get("reverse_on_close", True):
-            # Exact time-reversed replay of the opening curve/scale/slide
+        elif self.open_cfg.get("reverse_on_close", False):
             cfg = self.open_cfg
             duration = max(1, cfg["duration_ms"])
             raw_t = min(1.0, elapsed_ms / duration)
@@ -248,7 +302,7 @@ class LayerSurfaceRevealer(Gtk.Window):
             target_scale_hidden = cfg["scale_from"]
             self.scale = target_scale_hidden + (self._start_scale - target_scale_hidden) * rev
             self.shift_factor = self._start_shift_factor * rev
-            self.alpha = (1.0 - rev) * 0.0 + rev * self._start_alpha if cfg["fade"] else 1.0
+            self.alpha = rev * self._start_alpha if cfg["fade"] else 1.0
 
             done = raw_t >= 1.0
             if done:
@@ -258,7 +312,6 @@ class LayerSurfaceRevealer(Gtk.Window):
                 self.alpha = 0.0 if cfg["fade"] else 1.0
 
         else:
-            # Independent closing animation parameters
             cfg = self.close_cfg
             duration = max(1, cfg["duration_ms"])
             raw_t = min(1.0, elapsed_ms / duration)
@@ -266,7 +319,6 @@ class LayerSurfaceRevealer(Gtk.Window):
 
             self.progress = self._start_progress * (1.0 - eased)
             self.scale = self._start_scale + (cfg["scale_to"] - self._start_scale) * eased
-            # shift_factor goes from current _start_shift_factor -> 1.0 (away from rest)
             self.shift_factor = self._start_shift_factor + (1.0 - self._start_shift_factor) * eased
             target_alpha = 0.0 if cfg["fade"] else 1.0
             self.alpha = self._start_alpha + (target_alpha - self._start_alpha) * eased
@@ -282,60 +334,102 @@ class LayerSurfaceRevealer(Gtk.Window):
         self.queue_draw()
 
         if done:
+            self._animating = False
             self.tick_id = None
             return GLib.SOURCE_REMOVE
         return GLib.SOURCE_CONTINUE
 
-    def _origin_geometry(self, width, height):
-        """Return (ax, ay, shift_x, shift_y, clip_rect) for current origin and state."""
-        active_cfg = self.open_cfg if (self.revealed or self.open_cfg.get("reverse_on_close", True)) else self.close_cfg
-        c = max(0.0, min(1.0, self.progress))
-        d = active_cfg["slide_offset"] * self.shift_factor
+    def _origin_anchor_and_shift(self, width, height, slide_offset):
+        d = slide_offset * self.shift_factor
+        mapping = {
+            "top": (width * 0.5, 0.0, 0.0, -d),
+            "bottom": (width * 0.5, height, 0.0, d),
+            "left": (0.0, height * 0.5, -d, 0.0),
+            "right": (width, height * 0.5, d, 0.0),
+            "top-left": (0.0, 0.0, -d, -d),
+            "top-right": (width, 0.0, d, -d),
+            "bottom-left": (0.0, height, -d, d),
+            "bottom-right": (width, height, d, d),
+            "center": (width * 0.5, height * 0.5, 0.0, 0.0),
+        }
+        return mapping.get(self.origin, (width * 0.5, height * 0.5, 0.0, 0.0))
 
-        if self.origin == "top":
-            ax, ay = width * 0.5, 0.0
-            sx, sy = 0.0, -d
-            clip = (0.0, 0.0, width, height * c)
-        elif self.origin == "bottom":
-            ax, ay = width * 0.5, height
-            sx, sy = 0.0, d
-            h = height * c
-            clip = (0.0, height - h, width, h)
-        elif self.origin == "left":
-            ax, ay = 0.0, height * 0.5
-            sx, sy = -d, 0.0
-            clip = (0.0, 0.0, width * c, height)
-        elif self.origin == "right":
-            ax, ay = width, height * 0.5
-            sx, sy = d, 0.0
-            w = width * c
-            clip = (width - w, 0.0, w, height)
-        elif self.origin == "top-left":
-            ax, ay = 0.0, 0.0
-            sx, sy = -d, -d
-            clip = (0.0, 0.0, width * c, height * c)
-        elif self.origin == "top-right":
-            ax, ay = width, 0.0
-            sx, sy = d, -d
-            w, h = width * c, height * c
-            clip = (width - w, 0.0, w, h)
-        elif self.origin == "bottom-left":
-            ax, ay = 0.0, height
-            sx, sy = -d, d
-            w, h = width * c, height * c
-            clip = (0.0, height - h, w, h)
-        elif self.origin == "bottom-right":
-            ax, ay = width, height
-            sx, sy = d, d
-            w, h = width * c, height * c
-            clip = (width - w, height - h, w, h)
-        else:  # "center"
-            ax, ay = width * 0.5, height * 0.5
-            sx, sy = 0.0, 0.0
-            w, h = width * c, height * c
-            clip = ((width - w) * 0.5, (height - h) * 0.5, w, h)
+    def _build_clip_path(self, cr, width, height, ax, ay, cfg):
+        """Construct the Cairo path for the active clip_mode without applying cr.clip() yet."""
+        mode = cfg["clip_mode"]
+        p = max(0.0, min(1.0, self.progress))
+        cr.new_path()
 
-        return ax, ay, sx, sy, clip
+        if p <= 0.0:
+            cr.rectangle(0.0, 0.0, 0.0, 0.0)
+            return
+
+        if mode == "rect":
+            if self.origin == "top":
+                cr.rectangle(0.0, 0.0, width, height * p)
+            elif self.origin == "bottom":
+                h = height * p
+                cr.rectangle(0.0, height - h, width, h)
+            elif self.origin == "left":
+                cr.rectangle(0.0, 0.0, width * p, height)
+            elif self.origin == "right":
+                w = width * p
+                cr.rectangle(width - w, 0.0, w, height)
+            elif self.origin == "top-left":
+                cr.rectangle(0.0, 0.0, width * p, height * p)
+            elif self.origin == "top-right":
+                w, h = width * p, height * p
+                cr.rectangle(width - w, 0.0, w, h)
+            elif self.origin == "bottom-left":
+                w, h = width * p, height * p
+                cr.rectangle(0.0, height - h, w, h)
+            elif self.origin == "bottom-right":
+                w, h = width * p, height * p
+                cr.rectangle(width - w, height - h, w, h)
+            else:  # "center"
+                w, h = width * p, height * p
+                cr.rectangle((width - w) * 0.5, (height - h) * 0.5, w, h)
+
+        elif mode == "rounded":
+            w = max(1.0, width * p)
+            h = max(1.0, height * p)
+            rx_ratio = ax / max(1.0, width)
+            ry_ratio = ay / max(1.0, height)
+            x = max(0.0, min(width - w, ax - rx_ratio * w))
+            y = max(0.0, min(height - h, ay - ry_ratio * h))
+            _build_rounded_rect_path(cr, x, y, w, h, cfg["corner_radius"])
+
+        elif mode == "circle":
+            dx = max(ax, width - ax)
+            dy = max(ay, height - ay)
+            max_r = math.hypot(dx, dy)
+            cr.arc(ax, ay, max_r * p, 0.0, 2.0 * math.pi)
+
+        elif mode == "diagonal":
+            # Sweeps diagonally from top-left toward bottom-right
+            span = (width + height) * p
+            cr.move_to(0.0, 0.0)
+            cr.line_to(span, 0.0)
+            cr.line_to(0.0, span)
+            cr.close_path()
+
+        elif mode == "blinds":
+            count = max(1, int(cfg["blinds_count"]))
+            slat_h = height / count
+            stagger = 0.35
+            for i in range(count):
+                denom = max(0.01, 1.0 - stagger)
+                local_p = (p - (i / count) * stagger) / denom
+                local_p = max(0.0, min(1.0, local_p))
+                h = slat_h * local_p
+                if h > 0.0:
+                    cr.rectangle(0.0, i * slat_h, width, h)
+
+        elif mode == "split-v":
+            half_h = height * 0.5 * p
+            if half_h > 0.0:
+                cr.rectangle(0.0, 0.0, width, half_h)
+                cr.rectangle(0.0, height - half_h, width, half_h)
 
     def on_draw(self, widget, cr):
         width = widget.get_allocated_width()
@@ -349,21 +443,19 @@ class LayerSurfaceRevealer(Gtk.Window):
         if not self.revealed and self.progress <= 0.0:
             return True
 
-        ax, ay, sx, sy, (rx, ry, rw, rh) = self._origin_geometry(width, height)
+        cfg = self._active_cfg()
+        ax, ay, sx, sy = self._origin_anchor_and_shift(width, height, cfg["slide_offset"])
 
         cr.save()
-        if rw > 0.0 and rh > 0.0:
-            cr.rectangle(rx, ry, rw, rh)
-            cr.clip()
+        self._build_clip_path(cr, width, height, ax, ay, cfg)
+        cr.clip()
 
         scale = max(0.01, self.scale)
         cr.translate(ax + sx, ay + sy)
         cr.scale(scale, scale)
         cr.translate(-ax, -ay)
 
-        # Draw into a temporary group if fading so background + widgets fade together as one layer
-        use_fade = self.open_cfg["fade"] if (self.revealed or self.open_cfg.get("reverse_on_close", True)) else self.close_cfg["fade"]
-        if use_fade:
+        if cfg["fade"]:
             cr.push_group()
 
         cr.set_source_rgba(0.18, 0.20, 0.25, 1.0)
@@ -371,11 +463,22 @@ class LayerSurfaceRevealer(Gtk.Window):
 
         Gtk.Window.do_draw(widget, cr)
 
-        if use_fade:
+        if cfg["fade"]:
             cr.pop_group_to_source()
             cr.paint_with_alpha(max(0.0, min(1.0, self.alpha)))
 
         cr.restore()
+
+        # Leading-edge glow while actively animating
+        if self._animating and cfg.get("edge_glow", False) and 0.0 < self.progress < 1.0:
+            gr, gg, gb, ga = cfg.get("glow_color", (0.53, 0.75, 0.82, 0.85))
+            cr.save()
+            self._build_clip_path(cr, width, height, ax, ay, cfg)
+            cr.set_source_rgba(gr, gg, gb, ga)
+            cr.set_line_width(2.5)
+            cr.stroke()
+            cr.restore()
+
         return True
 
 
@@ -383,23 +486,29 @@ if __name__ == "__main__":
     win = LayerSurfaceRevealer(
         origin="bottom-right",
         open_config={
-            "duration_ms": 500,
-            "bezier": (0.34, 1.45, 0.64, 1.0),  # Bouncy overshoot open
-            "scale_from": 0.85,
+            "duration_ms": 550,
+            "bezier": (0.22, 1.25, 0.36, 1.0),
+            "clip_mode": "rounded",
+            "corner_radius": 18.0,
+            "blinds_count": 6,
+            "scale_from": 0.90,
             "scale_to": 1.0,
-            "slide_offset": 28.0,
+            "slide_offset": 24.0,
+            "edge_glow": False,
             "fade": False,
-            "reverse_on_close": False,  # Set True if you want exact mirror-reverse of open
+            "reverse_on_close": True,
         },
-        close_config={
-            "duration_ms": 260,
-            "bezier": (0.4, 0.0, 1.0, 1.0),    # Crisp accelerate-out close
-            "scale_from": 1.0,
-            "scale_to": 0.95,
-            "slide_offset": 14.0,
-            "fade": True,
-        },
-        interval_sec=5,
+        # close_config={
+        #     "duration_ms": 340,
+        #     "bezier": (0.4, 0.0, 1.0, 1.0),
+        #     "clip_mode": "circle",
+        #     "scale_from": 1.0,
+        #     "scale_to": 0.94,
+        #     "slide_offset": 16.0,
+        #     "edge_glow": False,
+        #     "fade": True,
+        # },
+        interval_sec=3,
     )
     win.show_all()
     Gtk.main()
