@@ -3,18 +3,47 @@
 from fabric.widgets.box import Box
 from fabric.widgets.label import Label
 
+from custom_widgets.animated_popup_window import AnimatedPopupWindow as PopupWindow
 from custom_widgets.flow_graph import FlowGraph
-from custom_widgets.hacked_stack_revealer import HackedRevealer
-from custom_widgets.popup_window import PopupWindow
 
 
 class MemoryPopup(PopupWindow):
     """PopupWindow containing a FlowGraph and stats label for memory."""
 
     def __init__(self, parent, pointing_to, **kwargs):
+        open_cfg = kwargs.pop(
+            "open_config",
+            {
+                "duration_ms": 450,
+                "bezier": (0.3, -0.06, 0.0, 1.02),
+                "clip_mode": "rounded",
+                "corner_radius": 14.0,
+                "scale_from": 0.94,
+                "slide_offset": 14.0,
+                "reverse_on_close": True,
+            },
+        )
+        close_cfg = kwargs.pop(
+            "close_config",
+            {
+                "duration_ms": 300,
+                "bezier": (0.4, 0.0, 1.0, 1.0),
+                "clip_mode": "rounded",
+                "corner_radius": 14.0,
+                "scale_from": 1.0,
+                "scale_to": 0.95,
+                "slide_offset": 10.0,
+                "fade": True,
+            },
+        )
+
         super().__init__(
             parent=parent,
             pointing_to=pointing_to,
+            origin=kwargs.pop("origin", "top-left"),
+            open_config=open_cfg,
+            close_config=close_cfg,
+            hide_on_close_complete=True,
             layer="top",
             name="memory-popup-window",
             type="popup",
@@ -64,14 +93,8 @@ class MemoryPopup(PopupWindow):
         self._content.add(self.graph)
         self._content.add(self.stats_label)
 
-        self.overlay_revealer = HackedRevealer(
-            bezier_curve=(0.3, -0.06, 0, 1.02),
-            duration=0.450,
-            name="memory-revealer",
-            child=self._content,
-        )
-
-        self.add(self.overlay_revealer)
+        self.add(self._content)
+        self._content.show_all()
 
     def update(self, history, stats_markup):
         """Push new data into the graph and stats label."""

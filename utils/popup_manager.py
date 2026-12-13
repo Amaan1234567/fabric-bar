@@ -12,8 +12,10 @@ def _show_popup(popup) -> None:
         popup.set_visible(True)
 
 
-def _hide_popup_window(popup) -> None:
-    if hasattr(popup, "hide_animated"):
+def _hide_popup_window(popup, immediate: bool = False) -> None:
+    if immediate and hasattr(popup, "hide_immediate"):
+        popup.hide_immediate()
+    elif hasattr(popup, "hide_animated"):
         popup.hide_animated()
     else:
         popup.set_visible(False)
@@ -29,7 +31,7 @@ class _PopupManager:
     def request_show(self, popup: PopupWindow, owner: Object):
         """Called by a widget when it wants to show its popup.
 
-        If a different popup is already visible, hide it first.
+        If a different popup is already visible, hide it immediately first.
 
         Args:
             popup: The PopupWindow to show.
@@ -40,9 +42,9 @@ class _PopupManager:
             _show_popup(popup)
             return
 
-        # Hide the previous popup when switching to another one
+        # Close the previous popup immediately when switching to a new widget's popup
         if self._current_popup is not None and self._current_popup.get_visible():
-            self._hide(self._current_popup, self._current_widget)
+            self._hide(self._current_popup, self._current_widget, immediate=True)
 
         _show_popup(popup)
         self._current_popup = popup
@@ -57,8 +59,8 @@ class _PopupManager:
             self._current_widget = None
 
     @staticmethod
-    def _hide(popup, owner):
-        _hide_popup_window(popup)
+    def _hide(popup, owner, immediate: bool = False):
+        _hide_popup_window(popup, immediate=immediate)
         if hasattr(owner, "_cancel_hide_timeout"):
             owner._cancel_hide_timeout()
 

@@ -430,6 +430,34 @@ class AnimatedPopupWindow(PopupWindow):
 
         return self.revealed
 
+    def hide_immediate(self) -> bool:
+        """Immediately hide and reset the popup without running a close animation."""
+        if self.tick_id is not None:
+            self.remove_tick_callback(self.tick_id)
+            self.tick_id = None
+
+        was_revealed_or_animating = (
+            self.revealed or self._animating or self.progress > 0.0 or self.get_visible()
+        )
+
+        self.revealed = False
+        self._animating = False
+        self._closing_to_hide = False
+        self.progress = 0.0
+        self.scale = self.open_cfg["scale_from"]
+        self.shift_factor = 1.0
+        self.alpha = 0.0 if self.open_cfg.get("fade", False) else 1.0
+
+        self._input_hidden = None
+        self._sync_input_region()
+        self.hide()
+
+        if was_revealed_or_animating:
+            self.emit("reveal-changed", False)
+            self.emit("animation-finished", False)
+
+        return self.revealed
+
     def set_origin(self, origin: str) -> None:
         if origin not in VALID_ORIGINS:
             raise ValueError(
