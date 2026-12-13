@@ -3,23 +3,39 @@
 from fabric.widgets.box import Box
 from fabric.widgets.label import Label
 
+from custom_widgets.animated_popup_window import AnimatedPopupWindow as PopupWindow
 from custom_widgets.flow_graph import FlowGraph
-from custom_widgets.hacked_stack_revealer import HackedRevealer
-from custom_widgets.popup_window import PopupWindow
 
 
 class CpuPopup(PopupWindow):
     """PopupWindow containing a FlowGraph and stats label, with revealer animation."""
 
     def __init__(self, parent, pointing_to, **kwargs):
+        open_cfg = kwargs.pop(
+            "open_config",
+            {
+                "duration_ms": 450,
+                "bezier": (0.22, 1.25, 0.36, 1.0),
+                "clip_mode": "rounded",
+                "corner_radius": 14.0,
+                "scale_from": 0.84,
+                "slide_offset": 24.0,
+                "fade": False,
+                "reverse_on_close": True,
+            },
+        )
+
         super().__init__(
             parent=parent,
             pointing_to=pointing_to,
+            origin="top-left",
+            open_config=open_cfg,
+            # close_config=close_cfg,
+            hide_on_close_complete=True,
             layer="top",
             name="cpu-popup-window",
             type="popup",
             margin="15px 0 0 0px",
-            # anchor="left",
             title="fabric-cpu-popup",
             visible=False,
             v_expand=False,
@@ -49,9 +65,9 @@ class CpuPopup(PopupWindow):
             dot_radius=0,
             padding=0,
             visible=True,
-            y_axis=True,  # ← add this
-            y_axis_format="{:.0f}",  # ← integers: 0, 25, 50, 75, 100
-            y_axis_width=28,  # ← adjust to taste
+            y_axis=True,
+            y_axis_format="{:.0f}",
+            y_axis_width=28,
         )
         self.graph.set_size_request(50, 100)
 
@@ -64,15 +80,8 @@ class CpuPopup(PopupWindow):
         self._content.add(self.graph)
         self._content.add(self.stats_label)
 
-        self.overlay_revealer = HackedRevealer(
-            bezier_curve=(0.3, -0.06, 0, 1.02),
-            duration=0.450,
-            name="cpu-revealer",
-            # transition_type="slide-down",
-            child=self._content,
-        )
-
-        self.add(self.overlay_revealer)
+        self.add(self._content)
+        self._content.show_all()
 
     def update(self, history, stats_markup):
         """Push new data into the graph and stats label."""

@@ -1,9 +1,22 @@
 """Singleton that ensures only one popup is visible at a time."""
 
-from gi.repository import GLib
 from griffe import Object
 
 from custom_widgets.popup_window import PopupWindow  # type: ignore
+
+
+def _show_popup(popup) -> None:
+    if hasattr(popup, "reveal"):
+        popup.reveal()
+    else:
+        popup.set_visible(True)
+
+
+def _hide_popup_window(popup) -> None:
+    if hasattr(popup, "hide_animated"):
+        popup.hide_animated()
+    else:
+        popup.set_visible(False)
 
 
 class _PopupManager:
@@ -24,19 +37,19 @@ class _PopupManager:
 
         """
         if self._current_popup is popup:
-            return  # already showing — nothing to do
+            _show_popup(popup)
+            return
 
-        # hide the previous popup immediately
+        # Hide the previous popup when switching to another one
         if self._current_popup is not None and self._current_popup.get_visible():
             self._hide(self._current_popup, self._current_widget)
 
-        popup.set_visible(True)
-        popup.overlay_revealer.set_reveal_child(True)
+        _show_popup(popup)
         self._current_popup = popup
         self._current_widget = owner
 
     def request_hide(self, popup, _):
-        """Called when a popup actually hides — clears the reference so
+        """Called when a popup hides — clears the reference so
         the next request_show doesn't try to hide an already-hidden popup.
         """
         if self._current_popup is popup:
@@ -45,9 +58,7 @@ class _PopupManager:
 
     @staticmethod
     def _hide(popup, owner):
-        popup.overlay_revealer.set_reveal_child(False)
-        GLib.timeout_add(450, popup.set_visible, False)
-        # also cancel any pending hide timeout on the owner
+        _hide_popup_window(popup)
         if hasattr(owner, "_cancel_hide_timeout"):
             owner._cancel_hide_timeout()
 

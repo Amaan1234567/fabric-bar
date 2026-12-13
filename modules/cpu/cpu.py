@@ -90,7 +90,8 @@ class Cpu(Box):
 
     def _hover_trigger(self, *_):
         """Enter on the bar — start a short delay before showing."""
-        self._show_delay_id = GLib.timeout_add(300, self._on_hover_enter)
+        if self._show_delay_id is None:
+            self._show_delay_id = GLib.timeout_add(300, self._on_hover_enter)
 
     def _on_hover_enter(self, *_):
         self._cancel_hide_timeout()
@@ -123,8 +124,8 @@ class Cpu(Box):
             self._hide_timeout_id = None
 
     def _hide_popup(self):
-        self.popup.overlay_revealer.set_reveal_child(False)
-        GLib.timeout_add(450, self.popup.set_visible, False)
+        """Close the popup using its built-in reveal animation."""
+        self.popup.hide_animated()
         popup_manager.request_hide(self.popup, self)
         self._hide_timeout_id = None
         return False
