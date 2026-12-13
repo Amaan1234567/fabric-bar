@@ -14,6 +14,7 @@ from custom_widgets.scolling_text_widget import ScrollingLabel
 from modules.mpris.mpris_popup import MprisPopup
 from services.playerctl_service import SimplePlayerctlService
 from utils.helper_functions import pixbuf_cropping_if_image_is_not_1_1
+from utils.popup_manager import popup_manager
 
 
 class Mpris(Box):
@@ -88,20 +89,23 @@ class Mpris(Box):
         return True
 
     def _hover_trigger(self):
-        self.delay = GLib.timeout_add(300, self._on_hover_enter)
+        if self.delay is None:
+            self.delay = GLib.timeout_add(300, self._on_hover_enter)
 
     def _on_hover_enter(self, *_):
         logger.debug("_on_hover_enter triggered in mpris widget")
         if len(self.title_label.get_text()) != 0:
             self._cancel_hide_timeout()
-            self.overlay.set_visible(True)
-            self.overlay.overlay_revealer.set_reveal_child(True)
+            self.delay = None
+            popup_manager.request_show(self.overlay, self)
+        return False
 
     def _on_hover_leave(self, *_):
         logger.debug("_on_hover_leave triggered in mpris widget")
         self._schedule_overlay_hide()
         if self.delay:
             GLib.source_remove(self.delay)
+            self.delay = None
 
     def _on_overlay_enter(self, *_):
         self._cancel_hide_timeout()
@@ -119,8 +123,8 @@ class Mpris(Box):
             self.overlay_hide_timeout_id = None
 
     def _hide_overlay(self):
-        self.overlay.overlay_revealer.set_reveal_child(False)
-        GLib.timeout_add(250, self.overlay.set_visible, False)
+        self.overlay.hide_animated()
+        popup_manager.request_hide(self.overlay, self)
         self.overlay_hide_timeout_id = None
         return False  # don't repeat timeout
 
