@@ -1,6 +1,6 @@
 """holds the wallpaper change button."""
 
-from fabric.utils import cooldown, exec_shell_command_async
+from fabric.utils import cooldown, exec_shell_command_async, get_relative_path
 from fabric.widgets.button import Button
 from fabric.widgets.label import Label
 
@@ -41,4 +41,4 @@ class WallpaperChangeButton(Button):
     @cooldown(1)
     def _change_wallpaper(self, _):
         """Launch ROG Control Center."""
-        exec_shell_command_async('bash -c "~/Scripts/wallpaper_change.sh"')
+        exec_shell_command_async('bash -c "'+get_relative_path('../../scripts/wallpaper_change.sh"'))
