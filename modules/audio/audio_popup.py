@@ -232,18 +232,18 @@ class AudioPopup(PopupWindow):
 
     def __init__(self, parent, pointing_to, audio_service, **kwargs):
         open_cfg = kwargs.pop(
-                    "open_config",
-                    {
-                        "duration_ms": 450,
-                        "bezier": (0.22, 1.25, 0.36, 1.0),
-                        "clip_mode": "rounded",
-                        "corner_radius": 12.0,
-                        "scale_from": 0.84,
-                        "slide_offset": 24.0,
-                        "fade": False,
-                        "reverse_on_close": True,
-                    },
-                )
+            "open_config",
+            {
+                "duration_ms": 450,
+                "bezier": (0.22, 1.25, 0.36, 1.0),
+                "clip_mode": "rounded",
+                "corner_radius": 12.0,
+                "scale_from": 0.84,
+                "slide_offset": 24.0,
+                "fade": False,
+                "reverse_on_close": True,
+            },
+        )
 
         super().__init__(
             parent=parent,

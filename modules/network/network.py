@@ -65,18 +65,18 @@ class NetworkWidget(Box):
         )
 
         open_cfg = kwargs.pop(
-                    "open_config",
-                    {
-                        "duration_ms": 450,
-                        "bezier": (0.22, 1.25, 0.36, 1.0),
-                        "clip_mode": "rounded",
-                        "corner_radius": 14.0,
-                        "scale_from": 0.84,
-                        "slide_offset": 24.0,
-                        "fade": False,
-                        "reverse_on_close": True,
-                    },
-                )
+            "open_config",
+            {
+                "duration_ms": 450,
+                "bezier": (0.22, 1.25, 0.36, 1.0),
+                "clip_mode": "rounded",
+                "corner_radius": 14.0,
+                "scale_from": 0.84,
+                "slide_offset": 24.0,
+                "fade": False,
+                "reverse_on_close": True,
+            },
+        )
 
         # Popup window
         self.networks_popup = PopupWindow(
