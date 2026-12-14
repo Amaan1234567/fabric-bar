@@ -9,8 +9,7 @@ from fabric.widgets.eventbox import EventBox
 from fabric.widgets.label import Label
 from gi.repository import Gtk  # type: ignore
 
-from custom_widgets.hacked_stack_revealer import HackedRevealer
-from custom_widgets.popup_window import PopupWindow
+from custom_widgets.animated_popup_window import AnimatedPopupWindow as PopupWindow
 
 CELL_SIZE = 34
 
@@ -47,7 +46,6 @@ class CalendarGrid(Box):
         self._grid = Gtk.Grid()
         self._grid.set_hexpand(True)
         self._grid.set_column_homogeneous(True)
-        # self._grid.set_row_homogeneous(True)
         self._grid.set_column_spacing(2)
         self._grid.set_row_spacing(2)
 
@@ -56,7 +54,6 @@ class CalendarGrid(Box):
             lbl = Label(label=name, name="cal-day-name", size=9, h_align="center")
             self._grid.attach(lbl, c, 0, 1, 1)
 
-        # cells — created once, restyled on navigate
         # cells — created once, restyled on navigate
         self._cells = []
         for r in range(6):
@@ -113,6 +110,8 @@ class CalendarGrid(Box):
 
     def _on_click(self, widget, _event):
         day = widget.get_data("cal_day")
+        if not day:
+            day = getattr(widget, "_cal_day", 0)
         if day and day > 0:
             self._selected = (self._year, self._month, day)
             self._rebuild()
@@ -137,21 +136,18 @@ class CalendarGrid(Box):
         self._title.set_text(f"{calendar.month_name[self._month]} {self._year}")
         first_dow, num_days = calendar.monthrange(self._year, self._month)
         day = 1
-        # how many rows this month actually needs
-        rows_needed = -(-(first_dow + num_days) // 7)  # ceiling division
+        rows_needed = -(-(first_dow + num_days) // 7)
 
         for r in range(6):
             for c in range(7):
                 box, lbl = self._cells[r][c]
 
                 if r >= rows_needed:
-                    # trailing empty row — hide entirely
                     lbl.set_text("")
                     box._cal_day = 0
                     box.set_no_show_all(True)
                     box.set_visible(False)
                 elif (r == 0 and c < first_dow) or day > num_days:
-                    # empty cell within a used row
                     lbl.set_text("")
                     box.set_name("cal-cell-empty")
                     box._cal_day = 0
@@ -159,7 +155,6 @@ class CalendarGrid(Box):
                     box.set_visible(True)
                     box.set_sensitive(False)
                 else:
-                    # active day cell
                     box.set_no_show_all(False)
                     box.set_visible(True)
                     box.set_sensitive(True)
@@ -189,9 +184,39 @@ class ClockPopup(PopupWindow):
     """Popup with live clock and interactive calendar."""
 
     def __init__(self, parent, pointing_to, **kwargs):
+        open_cfg = kwargs.pop(
+            "open_config",
+            {
+                "duration_ms": 450,
+                "bezier": (0.3, -0.06, 0.0, 1.02),
+                "clip_mode": "rounded",
+                "corner_radius": 12.0,
+                "scale_from": 0.94,
+                "slide_offset": 14.0,
+                "reverse_on_close": True,
+            },
+        )
+        close_cfg = kwargs.pop(
+            "close_config",
+            {
+                "duration_ms": 300,
+                "bezier": (0.4, 0.0, 1.0, 1.0),
+                "clip_mode": "rounded",
+                "corner_radius": 12.0,
+                "scale_from": 1.0,
+                "scale_to": 0.95,
+                "slide_offset": 10.0,
+                "fade": True,
+            },
+        )
+
         super().__init__(
             parent=parent,
             pointing_to=pointing_to,
+            origin=kwargs.pop("origin", "top"),
+            open_config=open_cfg,
+            close_config=close_cfg,
+            hide_on_close_complete=True,
             layer="top",
             name="clock-popup-window",
             type="popup",
@@ -232,13 +257,8 @@ class ClockPopup(PopupWindow):
         content.add(today_row)
         content.add(self._calendar)
 
-        self.overlay_revealer = HackedRevealer(
-            bezier_curve=(0.3, -0.06, 0, 1.02),
-            duration=0.450,
-            name="clock-revealer",
-            child=content,
-        )
-        self.add(self.overlay_revealer)
+        self.add(content)
+        content.show_all()
 
     def _go_to_today(self, *_):
         self._calendar.go_to_today()

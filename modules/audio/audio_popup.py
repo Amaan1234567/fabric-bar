@@ -9,9 +9,9 @@ from fabric.widgets.eventbox import EventBox
 from fabric.widgets.label import Label
 from loguru import logger
 
+from custom_widgets.animated_popup_window import AnimatedPopupWindow as PopupWindow
+from custom_widgets.animated_revealer import AnimatedRevealerBox
 from custom_widgets.animated_scale import AnimatedScale
-from custom_widgets.hacked_stack_revealer import HackedRevealer
-from custom_widgets.popup_window import PopupWindow
 from utils.helper_functions import truncate
 
 MAX_AUDIO_DEVICE_NAME_LENGTH = 30
@@ -149,7 +149,6 @@ class AppRow(Box):
             value=stream.volume,
             increments=[1, 5],
         )
-        # self.scale.set_size_request(120, 14)
         self.scale.connect("change-value", self._on_user_change)
 
         # volume percentage
@@ -172,7 +171,6 @@ class AppRow(Box):
         # layout
         self.add(self.icon)
         self.add(Box(children=[self.name_label], h_expand=True, h_align="start"))
-        # self.add(Box(h_expand=True))
         self.add(
             Box(
                 h_align="end",
@@ -233,9 +231,38 @@ class AudioPopup(PopupWindow):
     """Hover popup with master volume info, device switcher, and per-app sliders."""
 
     def __init__(self, parent, pointing_to, audio_service, **kwargs):
+        open_cfg = kwargs.pop(
+            "open_config",
+            {
+                "duration_ms": 450,
+                "bezier": (0.3, -0.06, 0.0, 1.02),
+                "clip_mode": "rounded",
+                "corner_radius": 12.0,
+                "scale_from": 0.94,
+                "slide_offset": 14.0,
+                "reverse_on_close": True,
+            },
+        )
+        close_cfg = kwargs.pop(
+            "close_config",
+            {
+                "duration_ms": 250,
+                "bezier": (0.4, 0.0, 1.0, 1.0),
+                "clip_mode": "rounded",
+                "corner_radius": 12.0,
+                "scale_from": 1.0,
+                "scale_to": 0.95,
+                "slide_offset": 10.0,
+                "fade": True,
+            },
+        )
+
         super().__init__(
             parent=parent,
             pointing_to=pointing_to,
+            origin="top",
+            open_config=open_cfg,
+            close_config=close_cfg,
             layer="top",
             name="audio-popup-window",
             type="popup",
@@ -300,11 +327,14 @@ class AudioPopup(PopupWindow):
             spacing=2,
             h_expand=True,
         )
-        self._device_revealer = HackedRevealer(
-            bezier_curve=(0.3, -0.06, 0, 1.02),
-            duration=0.300,
-            name="audio-device-revealer",
+        self._device_revealer = AnimatedRevealerBox(
             child=self._device_list,
+            origin="top",
+            transition_type="slide-down",
+            open_config={"duration_ms": 300},
+            close_config={"duration_ms": 220},
+            name="audio-device-revealer",
+            child_revealed=False,
         )
 
         divider = Box(name="audio-divider", h_expand=True)
@@ -326,13 +356,8 @@ class AudioPopup(PopupWindow):
         content.add(divider)
         content.add(self._app_list)
 
-        self.overlay_revealer = HackedRevealer(
-            bezier_curve=(0.3, -0.06, 0, 1.02),
-            duration=0.450,
-            name="audio-revealer",
-            child=content,
-        )
-        self.add(self.overlay_revealer)
+        self.add(content)
+        content.show_all()
 
     # ────────────────────────────────────────────────────────────
     #  Device switcher
@@ -367,9 +392,10 @@ class AudioPopup(PopupWindow):
             )
             self._device_list.add(row)
 
+        self._device_list.show_all()
+
     def _select_device(self, stream):
         """Switch the default output sink."""
-        # try pactl by numeric id first
         try:
             subprocess.run(
                 ["pactl", "set-default-sink", str(stream.id)],
@@ -379,10 +405,8 @@ class AudioPopup(PopupWindow):
             logger.debug(f"Switched sink by id={stream.id}: {stream.description}")
         except Exception as exc:
             logger.warning(f"Sink switch by id failed: {exc}")
-            # fallback: find the pactl sink name matching the description
             self._select_device_by_description(stream)
 
-        # collapse the device list
         self._device_expanded = False
         self._device_revealer.set_reveal_child(False)
         self._device_chevron.set_label("▸")
@@ -425,7 +449,6 @@ class AudioPopup(PopupWindow):
 
     def refresh(self):
         """Update device info, master volume, and reconcile app rows."""
-        # ── master speaker info ────────────────────────────────
         try:
             spk = self._audio.speaker
             if spk:
@@ -444,17 +467,14 @@ class AudioPopup(PopupWindow):
         except Exception:
             self._master_vol.set_text("—")
 
-        # ── update device list if it's currently open ──────────
         if self._device_expanded:
             self._rebuild_device_list()
 
-        # ── application streams ────────────────────────────────
         try:
             apps = self._audio.applications or []
         except Exception:
             apps = []
 
-        # add new
         seen_ids = set()
         for stream in apps:
             try:
@@ -464,11 +484,11 @@ class AudioPopup(PopupWindow):
                     row = AppRow(stream)
                     self._rows[sid] = row
                     self._app_list.add(row)
+                    row.show_all()
                     logger.debug(f"audio popup: + '{stream.name}' id={sid}")
             except Exception as exc:
                 logger.warning(f"audio popup: add failed: {exc}")
 
-        # remove stale
         for sid in [k for k in self._rows if k not in seen_ids]:
             row = self._rows.pop(sid)
             row.disconnect_stream()
@@ -476,7 +496,6 @@ class AudioPopup(PopupWindow):
             row.destroy()
             logger.debug(f"audio popup: - id={sid}")
 
-        # empty state
         if self._rows:
             if self._empty_label.get_parent():
                 self._app_list.remove(self._empty_label)

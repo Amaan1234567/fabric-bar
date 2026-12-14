@@ -106,7 +106,8 @@ class GpuWidget(Box):
 
     def _hover_trigger(self, *_):
         self._cancel_hide_timeout()
-        self._show_delay_id = GLib.timeout_add(300, self._on_hover_enter)
+        if self._show_delay_id is None:
+            self._show_delay_id = GLib.timeout_add(300, self._on_hover_enter)
 
     def _on_hover_enter(self, *_):
         self._cancel_hide_timeout()
@@ -116,10 +117,7 @@ class GpuWidget(Box):
             self._vram_history,
             self._build_stats_markup(),
         )
-        if not self.popup.get_visible():
-            popup_manager.request_show(self.popup, self)
-            self.popup.set_visible(True)
-            self.popup.overlay_revealer.set_reveal_child(True)
+        popup_manager.request_show(self.popup, self)
         return False
 
     def _on_hover_leave(self, *_):
@@ -144,8 +142,7 @@ class GpuWidget(Box):
             self._hide_timeout_id = None
 
     def _hide_popup(self):
-        self.popup.overlay_revealer.set_reveal_child(False)
-        GLib.timeout_add(450, self.popup.set_visible, False)
+        self.popup.hide_animated()
         popup_manager.request_hide(self.popup, self)
         self._hide_timeout_id = None
         return False

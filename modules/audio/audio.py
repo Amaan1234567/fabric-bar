@@ -8,7 +8,7 @@ from fabric.utils import cooldown
 from fabric.widgets.box import Box
 from fabric.widgets.eventbox import EventBox
 from fabric.widgets.label import Label
-from gi.repository import GLib  # type: ignore
+from gi.repository import Gdk, GLib  # type: ignore
 
 from custom_widgets.animated_scale import AnimatedScale
 from modules.audio.audio_popup import AudioPopup
@@ -68,11 +68,20 @@ class AudioWidget(Box):
             exclusivity="none",
         )
 
+        self.content_event_box.add_events(
+            Gdk.EventMask.ENTER_NOTIFY_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK
+        )
+        self.popup.add_events(
+            Gdk.EventMask.ENTER_NOTIFY_MASK
+            | Gdk.EventMask.LEAVE_NOTIFY_MASK
+            | Gdk.EventMask.POINTER_MOTION_MASK
+        )
+
         self.content_event_box.connect("enter-notify-event", self._hover_trigger)
         self.content_event_box.connect("leave-notify-event", self._on_hover_leave)
         self.popup.connect("enter-notify-event", self._on_popup_enter)
         self.popup.connect("leave-notify-event", self._on_popup_leave)
-        # self.popup.do_reposition("x")
+        self.popup.connect("motion-notify-event", self._on_popup_motion)
 
     def _on_speaker_changed(self, *_: Any):
         speaker = self.audio.speaker
@@ -111,33 +120,49 @@ class AudioWidget(Box):
     def _on_scale_change(self, _, __, value: float):
         self.audio.speaker.volume = value
 
-    # ── hover flow (mirrors Cpu exactly) ─────────────────────────
+    # ── hover flow (mirrors Cpu) ───────────────────────────
 
     def _hover_trigger(self, *_):
-        self._show_delay_id = GLib.timeout_add(300, self._on_hover_enter)
+        self._cancel_hide_timeout()
+        if self._show_delay_id is None:
+            self._show_delay_id = GLib.timeout_add(300, self._on_hover_enter)
+        return False
 
     def _on_hover_enter(self, *_):
         self._cancel_hide_timeout()
         self._show_delay_id = None
+
         self.popup.refresh()  # ← populate BEFORE showing
         popup_manager.request_show(self.popup, self)
         return False
 
-    def _on_hover_leave(self, *_):
-        self._schedule_hide()
+    def _on_hover_leave(self, _widget, event):
+        if getattr(event, "detail", None) == Gdk.NotifyType.INFERIOR:
+            return False
         if self._show_delay_id:
             GLib.source_remove(self._show_delay_id)
             self._show_delay_id = None
+        self._schedule_hide()
+        return False
 
     def _on_popup_enter(self, *_):
         self._cancel_hide_timeout()
+        return False
 
-    def _on_popup_leave(self, *_):
+    def _on_popup_motion(self, *_):
+        if self._hide_timeout_id is not None:
+            self._cancel_hide_timeout()
+        return False
+
+    def _on_popup_leave(self, _widget, event):
+        if getattr(event, "detail", None) == Gdk.NotifyType.INFERIOR:
+            return False
         self._schedule_hide()
+        return False
 
     def _schedule_hide(self):
         self._cancel_hide_timeout()
-        self._hide_timeout_id = GLib.timeout_add(1000, self._hide_popup)
+        self._hide_timeout_id = GLib.timeout_add(1500, self._hide_popup)
 
     def _cancel_hide_timeout(self):
         if self._hide_timeout_id:
@@ -145,8 +170,7 @@ class AudioWidget(Box):
             self._hide_timeout_id = None
 
     def _hide_popup(self):
-        self.popup.overlay_revealer.set_reveal_child(False)
-        GLib.timeout_add(250, self.popup.set_visible, False)
+        self.popup.hide_animated()
         popup_manager.request_hide(self.popup, self)
         self._hide_timeout_id = None
         return False

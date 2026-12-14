@@ -10,9 +10,9 @@ from fabric.widgets.revealer import Revealer
 from gi.repository import Gdk, GLib  # type: ignore
 from loguru import logger
 
-from custom_widgets.hacked_stack_revealer import HackedRevealer
-from custom_widgets.popup_window import PopupWindow
+from custom_widgets.animated_popup_window import AnimatedPopupWindow as PopupWindow
 from services.network_service import EthernetService, NetworkService, WifiService
+from utils.popup_manager import popup_manager
 
 
 class NetworkWidget(Box):
@@ -64,36 +64,68 @@ class NetworkWidget(Box):
             spacing=4,
         )
 
-        # Revealer for slide animation
-        self.networks_revealer = HackedRevealer(
-            name="wifi-networks-revealer",
-            bezier_curve=(0.3, -0.06, 0, 1.02),
-            duration=0.400,
-            child_revealed=True,  # Always revealed inside popup
+        open_cfg = kwargs.pop(
+            "open_config",
+            {
+                "duration_ms": 400,
+                "bezier": (0.3, -0.06, 0.0, 1.02),
+                "clip_mode": "rounded",
+                "corner_radius": 14.0,
+                "scale_from": 0.94,
+                "slide_offset": 14.0,
+                "reverse_on_close": True,
+            },
         )
-        self.networks_revealer.add(self.networks_box)
+        close_cfg = kwargs.pop(
+            "close_config",
+            {
+                "duration_ms": 250,
+                "bezier": (0.4, 0.0, 1.0, 1.0),
+                "clip_mode": "rounded",
+                "corner_radius": 14.0,
+                "scale_from": 1.0,
+                "scale_to": 0.95,
+                "slide_offset": 10.0,
+                "fade": True,
+            },
+        )
 
         # Popup window
         self.networks_popup = PopupWindow(
             parent=self.window,
             pointing_to=self,
+            origin="top",
+            open_config=open_cfg,
+            close_config=close_cfg,
+            hide_on_close_complete=True,
             title="fabric-networks-popup",
             name="networks-overlay-window",
             layer="top",
             type="popup",
             anchor="top",
             visible=False,
-            child=self.networks_revealer,
             v_expand=False,
             h_expand=False,
             keyboard_mode="on_demand",
         )
+        self.networks_popup.add(self.networks_box)
+        self.networks_box.show_all()
 
         self._auto_hide_timer = None
         self._is_hovering = False
 
+        self.content.add_events(
+            Gdk.EventMask.ENTER_NOTIFY_MASK | Gdk.EventMask.LEAVE_NOTIFY_MASK
+        )
+        self.networks_popup.add_events(
+            Gdk.EventMask.ENTER_NOTIFY_MASK
+            | Gdk.EventMask.LEAVE_NOTIFY_MASK
+            | Gdk.EventMask.POINTER_MOTION_MASK
+        )
+
         self.networks_popup.connect("enter-notify-event", self._on_popup_enter)
         self.networks_popup.connect("leave-notify-event", self._on_popup_leave)
+        self.networks_popup.connect("motion-notify-event", self._on_popup_motion)
 
     def _init_device(self):
         logger.debug("device ready initialising")
@@ -129,15 +161,26 @@ class NetworkWidget(Box):
     def _scan_complete_handler(self):
         self._scanning = False
 
-    def _on_popup_enter(self, _, __):
+    def _on_popup_enter(self, *_):
         """Called when mouse enters the popup."""
         self._is_hovering = True
         self._cancel_auto_hide_timer()
+        return False
 
-    def _on_popup_leave(self, _, __):
+    def _on_popup_motion(self, *_):
+        """Cancel pending hide while moving inside the popup."""
+        self._is_hovering = True
+        if self._auto_hide_timer is not None:
+            self._cancel_auto_hide_timer()
+        return False
+
+    def _on_popup_leave(self, _widget, event):
         """Called when mouse leaves the popup."""
+        if getattr(event, "detail", None) == Gdk.NotifyType.INFERIOR:
+            return False
         self._is_hovering = False
         self._start_auto_hide_timer()
+        return False
 
     def _start_auto_hide_timer(self):
         """Start the auto-hide timer (1.5 seconds)."""
@@ -153,8 +196,8 @@ class NetworkWidget(Box):
     def _auto_hide_popup(self):
         """Hide the popup automatically (called by timer)."""
         if not self._is_hovering and self.networks_popup.get_visible():
-            self.networks_revealer.set_reveal_child(False)
-            GLib.timeout_add(400, self.networks_popup.set_visible, False)
+            self.networks_popup.hide_animated()
+            popup_manager.request_hide(self.networks_popup, self)
 
         self._auto_hide_timer = None
         return False  # Don't repeat timer
@@ -170,18 +213,18 @@ class NetworkWidget(Box):
             return
 
         if self.networks_popup.get_visible():
-            self.networks_revealer.set_reveal_child(False)
-            GLib.timeout_add(250, self.networks_popup.set_visible, False)
+            self._cancel_auto_hide_timer()
+            self._is_hovering = False
+            self.networks_popup.hide_animated()
+            popup_manager.request_hide(self.networks_popup, self)
         else:
             if self._wifi_device is not None:
                 self._wifi_device.trigger_scan()
                 self._get_saved_connections_async()
 
-            self._on_popup_enter(None, None)
-            if self._scanning:
-                GLib.timeout_add(250, self._populate_networks_ui)
-                GLib.timeout_add(250, self.networks_popup.set_visible, True)
-                GLib.timeout_add(250, self.networks_revealer.set_reveal_child, True)
+            self._on_popup_enter()
+            self._populate_networks_ui()
+            popup_manager.request_show(self.networks_popup, self)
 
     def _populate_networks_ui(self):
         """Populate networks UI (called on main thread)."""
@@ -199,6 +242,7 @@ class NetworkWidget(Box):
             logger.debug("Wifi is Off or not available")
             no_networks = Label(name="wifi-no-networks", label="Wifi is Off")
             self.networks_box.add(no_networks)
+            self.networks_box.show_all()
             return
 
         if len(self.networks) == 0 or self._scanning:
@@ -207,11 +251,13 @@ class NetworkWidget(Box):
                 name="wifi-no-networks", label="🔄 Scanning for networks..."
             )
             self.networks_box.add(no_networks)
+            self.networks_box.show_all()
             return
 
         # Add network buttons (limit to 8)
         network_containers = self._create_network_containers()
         self.networks_box.children = network_containers
+        self.networks_box.show_all()
 
     def _on_connections_complete(self, result):
         try:
@@ -226,6 +272,7 @@ class NetworkWidget(Box):
                     if len(parts) >= 2 and parts[1] == "802-11-wireless":
                         saved_ssids.append(parts[0])
             self.saved_connections.extend(saved_ssids)
+            self._populate_networks_ui()
 
         except Exception as e:
             logger.exception(f"Failed to parse connections: {e}")
@@ -402,7 +449,8 @@ class NetworkWidget(Box):
             exec_shell_command_async(
                 f'notify-send "Network Updated" "Successfully connected to {self._wifi_device.ssid}"'
             )
-            GLib.idle_add(self.networks_popup.set_visible, False)
+            GLib.idle_add(self.networks_popup.hide_animated)
+            GLib.idle_add(popup_manager.request_hide, self.networks_popup, self)
             return True
         return False
 
@@ -416,12 +464,12 @@ class NetworkWidget(Box):
                 ssid=ssid, password=password, callback=self._connection_attempt_callback
             )
 
-    def _on_hover(self):
+    def _on_hover(self, *_):
         self._refresh()
         self.icon.set_tooltip_text(self.current_tooltip)
+        return False
 
     def _refresh(self):
-
         status, strength, tooltip = self._get_active_connection_info()
         self.current_tooltip = tooltip or "Network"
         glyph = self._map_glyph(status, strength)

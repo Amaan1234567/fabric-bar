@@ -2,10 +2,8 @@
 
 from fabric.utils import cooldown
 from fabric.widgets.box import Box
-from gi.repository import GLib
 
-from custom_widgets.hacked_stack_revealer import HackedRevealer
-from custom_widgets.popup_window import PopupWindow
+from custom_widgets.animated_popup_window import AnimatedPopupWindow as PopupWindow
 from modules.control_center.bluetooth_toggle import BluetoothToggle
 from modules.control_center.brightness_slider import BrightnessSlider
 from modules.control_center.gamemode_toggle import GamemodeToggleButton
@@ -20,11 +18,41 @@ class ControlCenter(PopupWindow):
     """control center widget."""
 
     def __init__(self, app_data, parent, pointing_to, monitor=0, **kwargs):
+        open_cfg = kwargs.pop(
+            "open_config",
+            {
+                "duration_ms": 350,
+                "bezier": (0.3, -0.06, 0.0, 1.02),
+                "clip_mode": "rounded",
+                "corner_radius": 14.0,
+                "scale_from": 0.84,
+                "slide_offset": 34.0,
+                "reverse_on_close": True,
+            },
+        )
+        close_cfg = kwargs.pop(
+            "close_config",
+            {
+                "duration_ms": 300,
+                "bezier": (0.4, 0.0, 1.0, 1.0),
+                "clip_mode": "rounded",
+                "corner_radius": 14.0,
+                "scale_from": 1.0,
+                "scale_to": 0.95,
+                "slide_offset": 10.0,
+                "fade": True,
+            },
+        )
+
         super().__init__(
             name="control-center_window",
             layer="top",
             title="control_center",
             anchor="top right",
+            origin=kwargs.pop("origin", "top-right"),
+            open_config=open_cfg,
+            close_config=close_cfg,
+            hide_on_close_complete=True,
             exclusivity="none",
             visible=False,
             type="popup",
@@ -64,27 +92,14 @@ class ControlCenter(PopupWindow):
         self.control_center_content.add(self.small_toggles)
         self.control_center_content.add(self.med_toggles)
         self.control_center_content.add(NotificationsPanel(app_data=app_data))
-        self.revealer = HackedRevealer(
-            bezier_curve=(0.3, -0.06, 0, 1.02),
-            duration=0.350,
-            child=self.control_center_content,
-            child_revealed=False,
-            # transition_duration=200,
-            transition_type="slide-down",
-            # size=[1, -1],
-        )
-        self.add(self.revealer)
-        # self.show()
+
+        self.add(self.control_center_content)
+        self.control_center_content.show_all()
 
     @cooldown(0.35)
     def toggle_control_center(self):
         """Toggles control center."""
-        # self.set_visible(not self.get_visible())
-
-        if self.revealer.get_reveal_child():
-            GLib.timeout_add(350, self.set_visible, not self.get_visible())
-            self.revealer.set_reveal_child(False)
-            # self.set_visible(False)
+        if self.get_visible() and getattr(self, "revealed", True):
+            self.hide_animated()
         else:
-            self.revealer.set_reveal_child(True)
-            self.set_visible(True)
+            self.reveal()
