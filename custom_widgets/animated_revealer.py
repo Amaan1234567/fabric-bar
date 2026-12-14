@@ -49,9 +49,7 @@ def _cubic_bezier_1d(t: float, p1x: float, p1y: float, p2x: float, p2y: float) -
     return 3.0 * inv * inv * u * p1y + 3.0 * inv * u * u * p2y + u * u * u
 
 
-def _rounded_rect_path(
-    cr, x: float, y: float, w: float, h: float, r: float
-) -> None:
+def _rounded_rect_path(cr, x: float, y: float, w: float, h: float, r: float) -> None:
     r = max(0.0, min(r, w * 0.5, h * 0.5))
     if r <= 0.0:
         cr.rectangle(x, y, w, h)
