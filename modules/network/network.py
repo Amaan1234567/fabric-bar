@@ -65,30 +65,18 @@ class NetworkWidget(Box):
         )
 
         open_cfg = kwargs.pop(
-            "open_config",
-            {
-                "duration_ms": 400,
-                "bezier": (0.3, -0.06, 0.0, 1.02),
-                "clip_mode": "rounded",
-                "corner_radius": 14.0,
-                "scale_from": 0.94,
-                "slide_offset": 14.0,
-                "reverse_on_close": True,
-            },
-        )
-        close_cfg = kwargs.pop(
-            "close_config",
-            {
-                "duration_ms": 250,
-                "bezier": (0.4, 0.0, 1.0, 1.0),
-                "clip_mode": "rounded",
-                "corner_radius": 14.0,
-                "scale_from": 1.0,
-                "scale_to": 0.95,
-                "slide_offset": 10.0,
-                "fade": True,
-            },
-        )
+                    "open_config",
+                    {
+                        "duration_ms": 450,
+                        "bezier": (0.22, 1.25, 0.36, 1.0),
+                        "clip_mode": "rounded",
+                        "corner_radius": 14.0,
+                        "scale_from": 0.84,
+                        "slide_offset": 24.0,
+                        "fade": False,
+                        "reverse_on_close": True,
+                    },
+                )
 
         # Popup window
         self.networks_popup = PopupWindow(
@@ -96,7 +84,6 @@ class NetworkWidget(Box):
             pointing_to=self,
             origin="top",
             open_config=open_cfg,
-            close_config=close_cfg,
             hide_on_close_complete=True,
             title="fabric-networks-popup",
             name="networks-overlay-window",

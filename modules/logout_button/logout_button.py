@@ -5,17 +5,34 @@ from fabric.widgets.button import Button
 from fabric.widgets.eventbox import EventBox
 from gi.repository import GLib  # type: ignore
 
-from custom_widgets.hacked_stack_revealer import HackedRevealer as Revealer
-from custom_widgets.popup_window import PopupWindow
+
+from custom_widgets.animated_popup_window import AnimatedPopupWindow as PopupWindow
 
 
 class LogoutPopup(PopupWindow):
     """popup for logout options."""
 
     def __init__(self, parent, pointing_to, **kwargs):
+
+        open_cfg = kwargs.pop(
+                    "open_config",
+                    {
+                        "duration_ms": 450,
+                        "bezier": (0.22, 1.25, 0.36, 1.0),
+                        "clip_mode": "rounded",
+                        "corner_radius": 12.0,
+                        "scale_from": 0.84,
+                        "slide_offset": 24.0,
+                        "fade": False,
+                        "reverse_on_close": True,
+                    },
+                )
+
         super().__init__(
             parent=parent,
             pointing_to=pointing_to,
+             origin="top-right",
+                        open_config=open_cfg,
             layer="top",
             type="popup",
             margin="15 0 0 0",
@@ -56,14 +73,9 @@ class LogoutPopup(PopupWindow):
             ],
         )
 
-        self.revealer = Revealer(
-            bezier_curve=(0.3, -0.06, 0, 1.02),
-            duration=0.450,
-            child=Box(orientation="h", children=[self.box]),
-            # transition_type="slide-down",
-        )
+        
 
-        self.add(self.revealer)
+        self.add(self.box)
 
         self.connect("enter-notify-event", self.on_popup_enter)
         self.connect("leave-notify-event", self.on_popup_leave)
@@ -108,11 +120,11 @@ class LogoutPopup(PopupWindow):
     def toggle_popup(self):
         """Toggle the visibility of the popup with animation."""
         if self.is_visible():
-            self.revealer.set_reveal_child(False)
-            GLib.timeout_add(350, self.hide)
+            self.hide_animated()
+            GLib.timeout_add(450, self.hide)
         else:
             self.show()
-            self.revealer.set_reveal_child(True)
+            self.reveal()
             self.on_popup_enter()  # Start with hover active
 
 
