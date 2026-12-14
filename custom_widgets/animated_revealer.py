@@ -3,14 +3,15 @@
 from __future__ import annotations
 
 import math
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any, ClassVar
 
 from fabric.widgets.box import Box
 from gi.repository import GObject, Gtk  # type: ignore
 
 
 def _clamp(val: float, lo: float, hi: float) -> float:
-    return lo if val < lo else hi if val > hi else val
+    return lo if val < lo else min(val, hi)
 
 
 def _cubic_bezier_1d(t: float, p1x: float, p1y: float, p2x: float, p2y: float) -> float:
@@ -92,7 +93,7 @@ DEFAULT_CLOSE_CONFIG: dict[str, Any] = {
 class AnimatedRevealerBox(Box):
     """A Box container that reveals/hides child content with slide, scale, fade, and clip."""
 
-    __gsignals__ = {
+    __gsignals__: ClassVar = {
         "reveal-changed": (GObject.SignalFlags.RUN_FIRST, None, (bool,)),
         "animation-finished": (GObject.SignalFlags.RUN_FIRST, None, (bool,)),
     }
@@ -378,7 +379,7 @@ class AnimatedRevealerBox(Box):
     def _on_size_allocate(self, _widget, allocation) -> None:
         if not self._animating and not self.revealed:
             return
-        if self._child is not None and self._child.get_visible():
+        if self._child is not None and self._child.get_visible():  # noqa: SIM102
             if self.open_cfg.get("collapse_height", True):
                 alloc_h = max(
                     1, int(allocation.height * _clamp(self.progress, 0.05, 1.0))
@@ -391,7 +392,7 @@ class AnimatedRevealerBox(Box):
         if self._child is None or not self._child.get_visible():
             return False
 
-        alloc = self.get_allocation()
+        alloc = self.get_allocation()  # type: ignore
         w = float(alloc.width)
         h = float(alloc.height)
         if w <= 1.0 or h <= 1.0:
