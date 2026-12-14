@@ -549,7 +549,7 @@ class AltTab(Window):
         now = GLib.get_monotonic_time() / 1_000_000
 
         if self.is_hidden:
-            self._selected = 0
+            self._selected = 1
             self._show()
         elif self._focus_order:
             if now - self._show_time < 0.06:
