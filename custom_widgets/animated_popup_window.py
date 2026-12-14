@@ -168,8 +168,8 @@ class PopupWindow(WaylandWindow):
     def get_coords_for_widget(self, widget: Gtk.Widget) -> tuple[int, int]:
         if not ((toplevel := widget.get_toplevel()) and toplevel.is_toplevel()):
             return 0, 0
-        allocation = widget.get_allocation()
-        x, y = widget.translate_coordinates(toplevel, allocation.x, allocation.y) or (
+        allocation = widget.get_allocation() # type: ignore
+        x, y = widget.translate_coordinates(toplevel, allocation.x, allocation.y) or ( # type: ignore
             0,
             0,
         )
@@ -182,7 +182,7 @@ class PopupWindow(WaylandWindow):
             except Exception:
                 pass
         self._pointing_widget = widget
-        return self.do_update_handlers()
+        return self.do_update_handlers() # type: ignore
 
     def do_update_handlers(self, *_):
         if not self._pointing_widget:
@@ -251,7 +251,7 @@ class PopupWindow(WaylandWindow):
         monitor_width = 1920
         monitor_height = 1080
         if monitor:
-            geo = monitor.get_geometry()
+            geo = monitor.get_geometry() # type: ignore
             monitor_width = geo.width
             monitor_height = geo.height
 
@@ -276,7 +276,7 @@ class PopupWindow(WaylandWindow):
             clamped_y = max(16, min(desired_y, monitor_height - height - 16))
             offset_tuple = (clamped_y, 0, 0, 0)
 
-        self.margin = tuple(
+        self.margin = tuple( # type: ignore
             a + b for a, b in zip(offset_tuple, self._base_margin.values())
         )
 
