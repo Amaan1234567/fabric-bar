@@ -7,10 +7,10 @@ from fabric.widgets.box import Box
 from fabric.widgets.button import Button
 from fabric.widgets.eventbox import EventBox
 from fabric.widgets.label import Label
-from fabric.widgets.revealer import Revealer
 from loguru import logger
 
 from custom_widgets.animated_popup_window import AnimatedPopupWindow as PopupWindow
+from custom_widgets.animated_revealer import AnimatedRevealerBox
 from custom_widgets.animated_scale import AnimatedScale
 from utils.helper_functions import truncate
 
@@ -327,11 +327,14 @@ class AudioPopup(PopupWindow):
             spacing=2,
             h_expand=True,
         )
-        self._device_revealer = Revealer(
-            transition_duration=300,
-            transition_type="slide-down",
-            name="audio-device-revealer",
+        self._device_revealer = AnimatedRevealerBox(
             child=self._device_list,
+            origin="top",
+            transition_type="slide-down",
+            open_config={"duration_ms": 300},
+            close_config={"duration_ms": 220},
+            name="audio-device-revealer",
+            child_revealed=False,
         )
 
         divider = Box(name="audio-divider", h_expand=True)
@@ -388,6 +391,8 @@ class AudioPopup(PopupWindow):
                 ),  # ← *a absorbs widget+event
             )
             self._device_list.add(row)
+
+        self._device_list.show_all()
 
     def _select_device(self, stream):
         """Switch the default output sink."""
