@@ -9,6 +9,7 @@
 /* ── Popup ───────────────────────────────────────────────────── */
 #clock-popup-window {
     background-color: transparent;
+    padding: 20px;
 }
 
 #clock-popup-content {
@@ -17,6 +18,9 @@
     padding: 14px 16px;
     border: 1px solid var(--color4);
     min-width: 290px;
+    margin-right: 10px;
+  margin-bottom: 10px;
+  margin-left: 10px;
 }
 
 #clock-popup-date {

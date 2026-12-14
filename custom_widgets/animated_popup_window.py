@@ -69,6 +69,51 @@ class BezierLUT:
         return v0 + (v1 - v0) * frac
 
 
+class SpringLUT:
+    """Damped-spring step response, normalized so it settles at u = 1.
+
+    Drop-in replacement for ``BezierLUT`` (same ``eval(u)`` interface).
+
+    damping_ratio: < 1 rings (0.3 = very bouncy, 0.5 = bouncy but tasteful,
+    0.7 = one soft overshoot), >= 1 = no overshoot.
+    """
+
+    SETTLE = 5.3  # e^-5.3 ~ 0.5% residual at u = 1
+
+    def __init__(self, damping_ratio: float = 0.55, samples: int = 256):
+        self.damping_ratio = float(damping_ratio)
+        self.samples = max(16, int(samples))
+        z = self.damping_ratio
+        self._table = [
+            self._response(i / self.samples, z) for i in range(self.samples + 1)
+        ]
+        # Force exact settle so the animation ends precisely on target.
+        self._table[-1] = 1.0
+
+    @classmethod
+    def _response(cls, t: float, z: float) -> float:
+        if z >= 1.0:
+            w0 = 7.5
+            return 1.0 - math.exp(-w0 * t) * (1.0 + w0 * t)
+        decay = cls.SETTLE  # z * w0
+        w0 = decay / max(z, 0.05)
+        wd = w0 * math.sqrt(1.0 - z * z)
+        return 1.0 - math.exp(-decay * t) * (
+            math.cos(wd * t) + (decay / wd) * math.sin(wd * t)
+        )
+
+    def eval(self, u: float) -> float:
+        u = max(0.0, min(1.0, u))
+        if u == 0.0 or u == 1.0:
+            return u
+        pos = u * self.samples
+        idx = min(self.samples - 1, int(pos))
+        frac = pos - idx
+        v0 = self._table[idx]
+        v1 = self._table[idx + 1]
+        return v0 + (v1 - v0) * frac
+
+
 VALID_ORIGINS = frozenset(
     {
         "auto",
@@ -97,8 +142,9 @@ VALID_CLIP_MODES = frozenset(
 )
 
 DEFAULT_OPEN_CONFIG = {
-    "duration_ms": 420,
-    "bezier": (0.22, 1.25, 0.36, 1.0),
+    "duration_ms": 600,  # springs need a bit more time to ring out
+    "bezier": (0.22, 1.25, 0.36, 1.0),  # used when "spring" is None
+    "spring": 0.55,  # damping ratio; None to use "bezier" instead
     "clip_mode": "rounded",  # "rect", "rounded", "circle", "diagonal", "blinds", "split-v", "angle"
     "angle_deg": 35.0,
     "corner_radius": 16.0,
@@ -109,12 +155,14 @@ DEFAULT_OPEN_CONFIG = {
     "edge_glow": False,
     "glow_color": (0.53, 0.75, 0.82, 0.85),
     "fade": False,
-    "reverse_on_close": True,
+    # A spring played backwards looks odd, so closing uses close_cfg by default.
+    "reverse_on_close": False,
 }
 
 DEFAULT_CLOSE_CONFIG = {
     "duration_ms": 260,
     "bezier": (0.4, 0.0, 1.0, 1.0),
+    "spring": None,
     "clip_mode": "rounded",
     "angle_deg": 35.0,
     "corner_radius": 16.0,
@@ -286,7 +334,7 @@ class AnimatedPopupWindow(PopupWindow):
 
     Preserves relative positioning against ``parent`` and ``pointing_to``, while
     clipping and transforming the popup surface with configurable cubic-Bezier
-    curves, directional/corner origins, and clip modes.
+    or damped-spring curves, directional/corner origins, and clip modes.
 
     Signals:
         reveal-changed (bool): Emitted when target open/closed state changes.
@@ -318,7 +366,9 @@ class AnimatedPopupWindow(PopupWindow):
             origin: Reveal anchor/direction (``"auto"``, ``"top"``, ``"bottom"``,
                 ``"left"``, ``"right"``, ``"top-left"``, ``"top-right"``,
                 ``"bottom-left"``, ``"bottom-right"``, or ``"center"``).
-            open_config: Overrides for :data:`DEFAULT_OPEN_CONFIG`.
+            open_config: Overrides for :data:`DEFAULT_OPEN_CONFIG`. Set
+                ``"spring"`` to a damping ratio (e.g. 0.5) for a spring curve,
+                or ``None`` to use ``"bezier"``.
             close_config: Overrides for :data:`DEFAULT_CLOSE_CONFIG`.
             hide_on_close_complete: When ``True``, hides the window after the
                 close animation finishes; when ``False``, keeps the surface
@@ -347,7 +397,7 @@ class AnimatedPopupWindow(PopupWindow):
         if visual is not None and screen is not None and screen.is_composited():
             self.set_visual(visual)
 
-        self._lut_cache: dict[tuple[float, float, float, float], BezierLUT] = {}
+        self._lut_cache: dict[tuple, BezierLUT | SpringLUT] = {}
         self._rebuild_luts()
 
         self.progress = 0.0
@@ -499,18 +549,25 @@ class AnimatedPopupWindow(PopupWindow):
             return "right"
         return "top"
 
-    def _get_lut(self, bezier) -> BezierLUT:
-        key = tuple(bezier)
+    def _get_lut(self, cfg: dict) -> BezierLUT | SpringLUT:
+        spring = cfg.get("spring")
+        if spring is not None:
+            key = ("spring", float(spring))
+        else:
+            key = ("bezier", tuple(cfg["bezier"]))
         lut = self._lut_cache.get(key)
         if lut is None:
-            lut = BezierLUT(key)
+            if spring is not None:
+                lut = SpringLUT(float(spring))
+            else:
+                lut = BezierLUT(cfg["bezier"])
             self._lut_cache[key] = lut
         return lut
 
     def _rebuild_luts(self) -> None:
         self._lut_cache.clear()
-        self._get_lut(self.open_cfg["bezier"])
-        self._get_lut(self.close_cfg["bezier"])
+        self._get_lut(self.open_cfg)
+        self._get_lut(self.close_cfg)
 
     def _validate_cfg(self, cfg: dict) -> None:
         mode = cfg.get("clip_mode")
@@ -553,7 +610,7 @@ class AnimatedPopupWindow(PopupWindow):
         self._input_hidden = should_pass_through
 
     def _eval_curve(self, cfg: dict, raw_t: float, is_reverse: bool = False) -> float:
-        lut = self._get_lut(cfg["bezier"])
+        lut = self._get_lut(cfg)
         u = (1.0 - raw_t) if is_reverse else raw_t
         return lut.eval(u)
 

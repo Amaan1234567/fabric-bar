@@ -49,6 +49,7 @@
 
 #gpu-popup-window {
  background-color: transparent; 
+ padding: 20px;
 }
 
 #gpu-popup-content {
@@ -56,6 +57,9 @@
   border: 1px solid shade(var(--color4), 0.85);
   border-radius: 35px;
   padding: 12px;
+  margin-right: 10px;
+  margin-bottom: 10px;
+  margin-left: 10px;
 }
 
 /* core usage graph — your accent color */

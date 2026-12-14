@@ -44,6 +44,7 @@
 
 #mpris-overlay-window {
   background-color: transparent;
+  padding:20px;
 }
 
 #mpris-overlay {
@@ -54,6 +55,9 @@
   border-width: 2px;
   margin-top: 20px;
   transition: width 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  margin-right: 10px;
+  margin-bottom: 10px;
+  margin-left: 10px;
 }
 
 #mpris-popup-scale {

@@ -12,10 +12,10 @@ class NetworkSpeedPopup(PopupWindow):
         open_cfg = kwargs.pop(
             "open_config",
             {
-                "duration_ms": 450,
-                "bezier": (0.22, 1.25, 0.36, 1.0),
+                "spring": 0.5,  # damping ratio
+                "duration_ms": 650,  # settle time
                 "clip_mode": "rounded",
-                "corner_radius": 12.0,
+                "corner_radius": 14.0,
                 "scale_from": 0.84,
                 "slide_offset": 24.0,
                 "fade": False,

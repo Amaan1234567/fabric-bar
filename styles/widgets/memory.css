@@ -36,6 +36,7 @@
 
 #memory-popup-window {
   background-color: transparent;
+  padding: 20px;
 }
 
 #memory-popup-content {
@@ -43,6 +44,8 @@
   background-color: var(--background);
   border: 1px solid shade(var(--color4), 0.85);
   border-radius: 35px;
+  margin-right: 10px;
+  margin-bottom: 10px;
 }
 
 #memory-stats-label {

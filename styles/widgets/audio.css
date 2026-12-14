@@ -40,6 +40,7 @@
 /* ── Popup window ─────────────────────────────────────────────── */
 #audio-popup-window {
     background-color: transparent;
+    padding: 20px;
 }
 
 #audio-popup-content {
@@ -48,6 +49,9 @@
     padding: 10px 12px;
     border: 1px solid var(--color4);
     min-width: 340px;
+    margin-right: 10px;
+    margin-bottom: 10px;
+    margin-left: 10px;
 }
 
 #audio-popup-header {

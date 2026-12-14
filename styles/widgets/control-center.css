@@ -1,5 +1,6 @@
 #control-center_window{
   min-height: 900px;
+  padding:20px;
 }
 
 #control-center {
@@ -8,8 +9,10 @@
   border-width: 2px;
   border-color: var(--color4);
   background-color: var(--backgroundWaybar);
-  margin-right: 30px;
+  margin-right: 10px;
   padding: 20px;
+  margin-left: 20px;
+  margin-bottom: 30px;
 }
 
 #wifi-toggle {
