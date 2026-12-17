@@ -140,11 +140,15 @@ class AnimatedRevealerBox(Box):
         self.connect("map", self._on_map)
 
         if self.revealed:
+            self.set_no_show_all(False)
+            self.set_size_request(-1, -1)
             super().set_visible(True)
             if self._child is not None:
                 self._child.show_all()
         else:
             if self.open_cfg.get("collapse_height", True):
+                self.set_size_request(-1, 0)
+                self.set_no_show_all(True)
                 super().set_visible(False)
 
     @staticmethod
@@ -209,6 +213,8 @@ class AnimatedRevealerBox(Box):
         self._closing = False
         self.revealed = True
 
+        self.set_no_show_all(False)
+        self.set_size_request(-1, -1)
         if self.open_cfg.get("collapse_height", True):
             super().set_visible(True)
         if self._child is not None:
@@ -252,6 +258,8 @@ class AnimatedRevealerBox(Box):
         self.slide_y = 0.0
         self.alpha = 1.0
 
+        self.set_no_show_all(False)
+        self.set_size_request(-1, -1)
         super().set_visible(True)
         if self._child is not None:
             self._child.show_all()
@@ -271,6 +279,8 @@ class AnimatedRevealerBox(Box):
         self.alpha = 0.0 if self.open_cfg.get("fade", True) else 1.0
 
         if self.open_cfg.get("collapse_height", True):
+            self.set_size_request(-1, 0)
+            self.set_no_show_all(True)
             super().set_visible(False)
         self.queue_resize()
         self.queue_draw()
@@ -306,7 +316,13 @@ class AnimatedRevealerBox(Box):
                 self._closing = False
 
                 if not finished_revealed and self.open_cfg.get("collapse_height", True):
+                    self.progress = 0.0
+                    self.set_size_request(-1, 0)
+                    self.set_no_show_all(True)
                     super().set_visible(False)
+                elif finished_revealed:
+                    self.progress = 1.0
+                    self.set_size_request(-1, -1)
 
                 self.queue_resize()
                 self.queue_draw()
