@@ -7,10 +7,10 @@ from fabric.utils import get_relative_path, invoke_repeater
 from fabric.widgets.box import Box
 from fabric.widgets.button import Button
 from fabric.widgets.label import Label
-from gi.repository import GdkPixbuf, GLib, Gtk
+from gi.repository import GdkPixbuf, GLib, Gtk  # type: ignore
 from loguru import logger
 
-from custom_widgets.hacked_stack_revealer import HackedRevealer
+from custom_widgets.animated_revealer import AnimatedRevealerBox
 from custom_widgets.image_rounded import CustomImage
 from utils.helper_functions import pixbuf_cropping_if_image_is_not_1_1, truncate
 from utils.variables import APP_ICON_MAP
@@ -35,6 +35,8 @@ class NotificationPopup(Box):
             v_expand=True,
             size=(0, -1),
         )
+
+        self._deleting = False
 
         self.column_content = Box(
             orientation="v",
@@ -130,13 +132,31 @@ class NotificationPopup(Box):
                     ],
                 )
             )
-        self.revealer = HackedRevealer(
-            bezier_curve=(0.3, -0.06, 0, 1.02),
-            duration=NOTIFICATION_TRANSITION_DURATION / 1000,
+
+        self.revealer = AnimatedRevealerBox(
+            name="notification-revealer",
             child=self.column_content,
+            origin="top",
+            open_config={
+                "spring": None,
+                "bezier": (0.3, -0.06, 0, 1.02),
+                "duration_ms": 250,
+                "scale_from": 0.78,
+                "slide_offset": 28.0,
+                "corner_radius": 14.0,
+                "fade": False,
+                "reverse_on_close": True,
+            },
+            # close_config={
+            #     "spring": None,
+            #     "bezier": (0.3, -0.06, 0, 1.02),
+            #     "duration_ms": 250,
+            #     "scale_from": 1.0,
+            #     "scale_to": 0.84,
+            #     "slide_offset": 28.0,
+            #     "fade": True,
+            # },
             child_revealed=False,
-            # transition_duration=250,
-            transition_type="slide-down",
         )
         self.add(self.revealer)
 
@@ -160,6 +180,9 @@ class NotificationPopup(Box):
             )
 
     def _delete_self(self):
+        if self._deleting:
+            return False
+        self._deleting = True
         parent.remove(self) if (parent := self.get_parent()) else None
         self.destroy()
         return False
@@ -168,9 +191,8 @@ class NotificationPopup(Box):
         if hasattr(self, "_close_signal_id"):
             self._notification.disconnect(self._close_signal_id)
             del self._close_signal_id
-        self.revealer.set_reveal_child(False)
-
-        GLib.timeout_add(NOTIFICATION_TRANSITION_DURATION, self._delete_self)
+        self.revealer.hide_animated(on_complete=self._delete_self)
+        GLib.timeout_add(NOTIFICATION_TRANSITION_DURATION + 100, self._delete_self)
 
     def _load_notification_pixbuf(
         self, notification: Notification
