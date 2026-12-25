@@ -129,7 +129,7 @@ class Cava:
         # Open dummy write end to prevent getting an EOF on our FIFO
         self.fifo_dummy_fd = os.open(self.path, os.O_WRONLY | os.O_NONBLOCK)
         self.io_watch_id = GLib.io_add_watch(
-            self.fifo_fd, GLib.IO_IN, self._io_callback
+            self.fifo_fd, GLib.IO_IN, self._io_callback # type: ignore
         )
 
     def _io_callback(self, source, condition):
@@ -256,7 +256,7 @@ class Spectrum:
         self.area = Gtk.DrawingArea()
         self.area.set_visible(True)
         self.area.connect("draw", self.redraw)
-        self.area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK)
+        self.area.add_events(Gdk.EventMask.BUTTON_PRESS_MASK) # type: ignore
 
         self.sizes = AttributeDict()
         self.sizes.area = AttributeDict()
@@ -300,7 +300,7 @@ class Spectrum:
         _add_rounded_rect(cr, 0.0, 0.0, area_w, area_h, box_radius)
         cr.clip()
 
-        cr.set_source_rgba(*self.color)
+        cr.set_source_rgba(*self.color) # type: ignore
         dx = 0.0
         center_y = area_h + y_offset
 
