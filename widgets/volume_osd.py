@@ -10,7 +10,7 @@ from fabric.widgets.wayland import WaylandWindow as Window
 from gi.repository import GLib  # type: ignore
 
 from custom_widgets.animated_scale import AnimatedScale
-from custom_widgets.hacked_stack_revealer import HackedRevealer as Revealer
+from custom_widgets.animated_revealer import AnimatedRevealerBox as Revealer
 
 _ICONS = {
     "muted": "󰖁",
@@ -66,9 +66,17 @@ class VolumeOSD(Window):
         self.revealer = Revealer(
             child=self.box,
             name="volume-osd-revealer",
-            transition_type="slide-left",
-            bezier_curve=(0.3, -0.06, 0, 1.02),
-            duration=0.350,
+            origin="right",
+            open_config={
+                "spring": None,
+                "bezier": (0.3, -0.06, 0, 1.02),
+                "duration_ms": 250,
+                "scale_from": 0.78,
+                "slide_offset": 28.0,
+                "corner_radius": 12.0,
+                "fade": False,
+                "reverse_on_close": True,
+            },
         )
 
         self.add(self.revealer)

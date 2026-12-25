@@ -1,6 +1,7 @@
 #volume-osd-window {
   all: unset;
   background-color: transparent;
+  padding: 20px;
 }
 
 #volume-osd-box {
@@ -13,6 +14,8 @@
   border: solid;
   border-width: 1px;
   border-color: var(--color4);
+  margin-left: 10px;
+  margin-bottom: 10px;
 }
 
 #osd-icon {
@@ -40,6 +43,7 @@
 #brightness-osd-window {
   all: unset;
   background-color: transparent;
+  padding: 20px;
 }
 
 #brightness-osd-box {
@@ -52,6 +56,7 @@
   border: solid;
   border-width: 1px;
   border-color: var(--color4);
+  margin-left: 10px;
 }
 
 #brightness-osd-icon {
