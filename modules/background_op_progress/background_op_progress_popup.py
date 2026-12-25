@@ -2,9 +2,9 @@ from fabric.widgets.box import Box
 from fabric.widgets.button import Button
 from fabric.widgets.label import Label
 
+from custom_widgets.animated_popup_window import AnimatedPopupWindow as PopupWindow
+from custom_widgets.animated_revealer import AnimatedRevealerBox
 from custom_widgets.animated_scale import AnimatedScale
-from custom_widgets.hacked_stack_revealer import HackedRevealer
-from custom_widgets.popup_window import PopupWindow
 from services.background_op_service import BackgroundOp, BackgroundOpService
 from utils.helper_functions import truncate
 
@@ -51,10 +51,23 @@ class BackgroundOpItem(Box):
                 self.details_button,
             ],
         )
-        self.detail_content = HackedRevealer(
-            bezier_curve=(0.3, -0.06, 0, 1.02),
-            duration=0.450,
+        self.detail_content = AnimatedRevealerBox(
             child=self.details_label,
+            origin="top",
+            transition_type="slide-down",
+            open_config={
+                "spring": None,
+                "bezier": (0.3, -0.06, 0, 1.02),
+                "duration_ms": 450,
+                "fade": False,
+                "collapse_height": True,
+            },
+            close_config={
+                "duration_ms": 220,
+                "fade": False,
+                "collapse_height": True,
+            },
+            child_revealed=False,
         )
 
         self.add(self.main_content)
@@ -79,19 +92,33 @@ class BackgroundOpItem(Box):
     def _handle_click(self):
         is_revealed = self.detail_content.get_reveal_child()
         self.detail_content.set_reveal_child(not is_revealed)
-        if not is_revealed:
-            self.details_button.set_label("▾")
-        else:
-            self.details_button.set_label("▸")
+        self.details_button.set_label("▸" if is_revealed else "▾")
 
 
 class BackgroundOpProgressPopup(PopupWindow):
     """Background operations popup."""
 
     def __init__(self, parent, pointing_to, **kwargs):
+        open_cfg = kwargs.pop(
+            "open_config",
+            {
+                "spring": 0.5,  # damping ratio
+                "duration_ms": 650,  # settle time
+                "clip_mode": "rounded",
+                "corner_radius": 14.0,
+                "scale_from": 0.84,
+                "slide_offset": 24.0,
+                "fade": False,
+                "reverse_on_close": True,
+            },
+        )
+
         super().__init__(
             parent=parent,
             pointing_to=pointing_to,
+            origin="top",
+            open_config=open_cfg,
+            hide_on_close_complete=True,
             layer="top",
             name="background-op-popup-window",
             type="popup",
@@ -119,18 +146,12 @@ class BackgroundOpProgressPopup(PopupWindow):
         self.main_content.add(self.tooltip_label)
         self.main_content.add(self.background_ops_box)
 
-        self.overlay_revealer = HackedRevealer(
-            child=self.main_content,
-            bezier_curve=(0.3, -0.06, 0, 1.02),
-            transition_type="slide-down",
-            duration=0.450,
-        )
-        self.add(self.overlay_revealer)
+        self.add(self.main_content)
+        self.main_content.show_all()
 
     def refresh_ops(self, ops_just_completed=False):
         """Clear and repopulate the popup with current background operations."""
-        # Remove existing items safely
-        for child in self.background_ops_box.children:
+        for child in list(self.background_ops_box.children):
             self.background_ops_box.remove(child)
             child.destroy()
         self.background_ops_list.clear()
@@ -154,6 +175,7 @@ class BackgroundOpProgressPopup(PopupWindow):
                 new_obj = BackgroundOpItem(op)
                 self.background_ops_list[op.op_name] = new_obj
                 self.background_ops_box.add(new_obj)
+                new_obj.show_all()
 
     def set_tooltip_for_all_ops_completion(self, text):
         """To set tooltip when everything is complete."""

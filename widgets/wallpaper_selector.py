@@ -194,7 +194,7 @@ class WallpaperSelector(Window):
                 scale_map[self.screen_width],
                 int(scale_map[self.screen_width] * (9 / 16)),
             ),
-            Image.Resampling.BILINEAR,
+            Image.Resampling.LANCZOS,
         )
         left = scaled_wallpaper.size[0] // 2 - int(scaled_wallpaper.size[0] * 0.2)
         right = scaled_wallpaper.size[0] // 2 + int(scaled_wallpaper.size[0] * 0.2)
@@ -273,4 +273,4 @@ class WallpaperSelector(Window):
             if isinstance(child, WallpaperButton):
                 child.grab_focus()
                 break
-        return GLib.SOURCE_REMOVE
+        return GLib.SOURCE_REMOVE # type: ignore
