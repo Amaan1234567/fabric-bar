@@ -53,7 +53,7 @@ sudo dnf install -y \
   python3-gobject python3-cairo python3-loguru pkgconf \
   cava NetworkManager-libnm-devel webp-pixbuf-loader \
   blueman blueman-applet playerctl jetbrains-mono-fonts \
-  ddcutil hyprland hypridle hyprlock hyprpolkitagent\ xdg-desktop-portal-hyprland awww kitty grimshot rust cargo cliphist rofi zsh ImageMagick git stow cmake meson ninja
+  ddcutil hyprland hypridle hyprlock hyprpolkitagent\ xdg-desktop-portal-hyprland awww kitty grimshot rust cargo cliphist rofi zsh ImageMagick git stow  cinnamon-desktop  
 git clone https://github.com/zsh-users/zsh-autosuggestions ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-autosuggestions
 git clone https://github.com/zsh-users/zsh-syntax-highlighting.git>${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-syntax-highlighting
 git clone --depth=1 https://github.com/romkatv/powerlevel10k.git "\${ZSH_CUSTOM:-\$HOME/.oh-my-zsh/custom}/themes/powerlevel10k"
