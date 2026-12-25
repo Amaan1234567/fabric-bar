@@ -71,6 +71,15 @@ class NetworkSpeed(Box):
 
     # ── Hover / show / hide ─────────────────────────────────────
 
+    @staticmethod
+    def _format_speed_label(kbs: float) -> str:
+        if kbs < 1024:
+            text = f"{kbs:.2f} KB/s"
+        else:
+            text = f"{kbs / 1024:.2f} MB/s"
+        # Pad up to "999.99 KB/s" (11 chars) with non-breaking spaces so Pango doesn't trim them
+        return text.rjust(11, "\u00a0")
+
     def _hover_trigger(self, *_):
         self._cancel_hide_timeout()
         if self._show_delay_id is None:
@@ -161,12 +170,8 @@ class NetworkSpeed(Box):
         ul_kbs = float(payload.get("ul_kbs", 0.0))
         top_procs = payload.get("top_processes") or []
 
-        dl_label = (
-            f"{dl_kbs:.2f} KB/s" if dl_kbs < 1024 else f"{dl_kbs / 1024:.2f} MB/s"
-        )
-        ul_label = (
-            f"{ul_kbs:.2f} KB/s" if ul_kbs < 1024 else f"{ul_kbs / 1024:.2f} MB/s"
-        )
+        dl_label = self._format_speed_label(dl_kbs)
+        ul_label = self._format_speed_label(ul_kbs)
 
         self.download_speed.set_label(dl_label)
         self.upload_speed.set_label(ul_label)
