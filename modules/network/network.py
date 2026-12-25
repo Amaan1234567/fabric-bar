@@ -65,18 +65,18 @@ class NetworkWidget(Box):
         )
 
         open_cfg = kwargs.pop(
-                    "open_config",
-                    {
-                        "spring": 0.5,  # damping ratio
-                        "duration_ms": 650,  # settle time
-                        "clip_mode": "rounded",
-                        "corner_radius": 14.0,
-                        "scale_from": 0.84,
-                        "slide_offset": 24.0,
-                        "fade": False,
-                        "reverse_on_close": True,
-                    },
-                )
+            "open_config",
+            {
+                "spring": 0.5,  # damping ratio
+                "duration_ms": 650,  # settle time
+                "clip_mode": "rounded",
+                "corner_radius": 14.0,
+                "scale_from": 0.84,
+                "slide_offset": 24.0,
+                "fade": False,
+                "reverse_on_close": True,
+            },
+        )
 
         # Popup window
         self.networks_popup = PopupWindow(
@@ -221,7 +221,7 @@ class NetworkWidget(Box):
         self.networks = self._wifi_device.list_all_network()
         logger.debug(f"Updating networks list, {len(self.networks)} networks available")
         logger.debug(self.networks)
-    
+
         for child in self.networks_box.children:
             self.networks_box.remove(child)
 

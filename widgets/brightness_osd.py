@@ -70,16 +70,16 @@ class BrightnessOSD(Window):
             name="brightness-osd-revealer",
             origin="bottom right",
             child_revealed=False,
-                        open_config={
-                            "spring": None,
-                            "bezier": (0.3, -0.06, 0, 1.02),
-                            "duration_ms": 250,
-                            "scale_from": 0.78,
-                            "slide_offset": 28.0,
-                            "corner_radius": 12.0,
-                            "fade": False,
-                            "reverse_on_close": True,
-                        },
+            open_config={
+                "spring": None,
+                "bezier": (0.3, -0.06, 0, 1.02),
+                "duration_ms": 250,
+                "scale_from": 0.78,
+                "slide_offset": 28.0,
+                "corner_radius": 12.0,
+                "fade": False,
+                "reverse_on_close": True,
+            },
         )
 
         self.add(self.revealer)
@@ -123,9 +123,7 @@ class BrightnessOSD(Window):
     def _hide_popup(self):
         self._clear_timers()
         self.is_closing = True
-        self.last_revealer_handler = GLib.timeout_add(
-            2500, self._hide_revealer_timeout
-        )
+        self.last_revealer_handler = GLib.timeout_add(2500, self._hide_revealer_timeout)
         self.last_window_handler = GLib.timeout_add(2850, self._hide_window_timeout)
 
     def _show_popup(self):

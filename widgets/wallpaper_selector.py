@@ -273,4 +273,4 @@ class WallpaperSelector(Window):
             if isinstance(child, WallpaperButton):
                 child.grab_focus()
                 break
-        return GLib.SOURCE_REMOVE # type: ignore
+        return GLib.SOURCE_REMOVE  # type: ignore

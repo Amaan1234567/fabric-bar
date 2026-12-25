@@ -41,4 +41,6 @@ class WallpaperChangeButton(Button):
     @cooldown(1)
     def _change_wallpaper(self, _):
         """Launch ROG Control Center."""
-        exec_shell_command_async('bash -c "'+get_relative_path('../../scripts/wallpaper_change.sh"'))
+        exec_shell_command_async(
+            'bash -c "' + get_relative_path('../../scripts/wallpaper_change.sh"')
+        )

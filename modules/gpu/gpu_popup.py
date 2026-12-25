@@ -12,18 +12,18 @@ class GpuPopup(PopupWindow):
 
     def __init__(self, parent, pointing_to, **kwargs):
         open_cfg = kwargs.pop(
-                    "open_config",
-                    {
-                        "spring": 0.5,  # damping ratio
-                        "duration_ms": 650,  # settle time
-                        "clip_mode": "rounded",
-                        "corner_radius": 14.0,
-                        "scale_from": 0.84,
-                        "slide_offset": 24.0,
-                        "fade": False,
-                        "reverse_on_close": True,
-                    },
-                )
+            "open_config",
+            {
+                "spring": 0.5,  # damping ratio
+                "duration_ms": 650,  # settle time
+                "clip_mode": "rounded",
+                "corner_radius": 14.0,
+                "scale_from": 0.84,
+                "slide_offset": 24.0,
+                "fade": False,
+                "reverse_on_close": True,
+            },
+        )
 
         super().__init__(
             parent=parent,
