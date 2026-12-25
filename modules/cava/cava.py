@@ -2,6 +2,7 @@
 
 import configparser
 import ctypes
+import math
 import os
 import re
 import signal
@@ -14,26 +15,28 @@ from fabric.widgets.overlay import Overlay
 from gi.repository import Gdk, GLib, Gtk
 from loguru import logger
 
+DEFAULT_CAVA_HEIGHT = 20  # up from 20; tune to taste
+
 
 class CavaWidget(Box):
-    """music visualiser widget, uses unicode bar symbols to visualise music
-    decibel level at different frequencies.
-    """
-
-    def __init__(self, **kwargs):
+    def __init__(
+        self,
+        height: int = DEFAULT_CAVA_HEIGHT,
+        max_bar_height: int | None = None,
+        **kwargs,
+    ):
         super().__init__(
             orientation="v",
-            size=2,  # so it's not ignored by the compositor
+            size=2,
             spacing=4,
             name="cava",
             visible=True,
             all_visible=True,
             **kwargs,
         )
-
         self.bars = 14
-
-        self.add(SpectrumRender().get_spectrum_box())
+        renderer = SpectrumRender(height=height, max_bar_height=max_bar_height)
+        self.add(renderer.get_spectrum_box())
 
 
 def get_bars(file_path):
@@ -54,6 +57,22 @@ def set_death_signal():
     libc = ctypes.CDLL("libc.so.6")
     PR_SET_PDEATHSIG = 1
     libc.prctl(PR_SET_PDEATHSIG, signal.SIGTERM)
+
+
+def _add_rounded_rect(cr, x: float, y: float, w: float, h: float, r: float) -> None:
+    if w <= 0.0 or h <= 0.0:
+        return
+    r = max(0.0, min(r, w * 0.5, h * 0.5))
+    if r <= 0.0:
+        cr.rectangle(x, y, w, h)
+        return
+    deg = math.pi / 180.0
+    cr.new_sub_path()
+    cr.arc(x + w - r, y + r, r, -90.0 * deg, 0.0)
+    cr.arc(x + w - r, y + h - r, r, 0.0, 90.0 * deg)
+    cr.arc(x + r, y + h - r, r, 90.0 * deg, 180.0 * deg)
+    cr.arc(x + r, y + r, r, 180.0 * deg, 270.0 * deg)
+    cr.close_path()
 
 
 class Cava:
@@ -225,7 +244,9 @@ class AttributeDict(dict):
 class Spectrum:
     """Spectrum drawing."""
 
-    def __init__(self):
+    def __init__(
+        self, height: int = DEFAULT_CAVA_HEIGHT, max_bar_height: int | None = None
+    ):
         self.silence_value = 0
         self.audio_sample = []
         self.color = None
@@ -242,8 +263,11 @@ class Spectrum:
         self.sizes.bar = AttributeDict()
 
         self.silence = 10
-        self.max_height = 16
-
+        self.height = height
+        self.max_height = (
+            max_bar_height if max_bar_height is not None else max(16, height - 4)
+        )
+        self.area.set_size_request(-1, self.height)
         self.area.connect("configure-event", self.size_update)
         self.color_update()
 
@@ -263,28 +287,32 @@ class Spectrum:
             self.area.queue_draw()
 
     def redraw(self, widget, cr):
-        """Draw spectrum graph."""
+        """Draw spectrum graph clipped to a rounded box, shifted slightly down."""
+        area_w = float(self.sizes.area.width or widget.get_allocated_width())
+        area_h = float(self.sizes.area.height or widget.get_allocated_height())
+        if area_w <= 0.0 or area_h <= 0.0:
+            return
+
+        y_offset = 0.0  # bump to 4.0–5.0 if you want it even lower
+        box_radius = min(area_h * 0.5, 3.0)
+
+        cr.save()
+        _add_rounded_rect(cr, 0.0, 0.0, area_w, area_h, box_radius)
+        cr.clip()
+
         cr.set_source_rgba(*self.color)
-        dx = 0
+        dx = 0.0
+        center_y = area_h + y_offset
 
-        center_y = self.sizes.area.height  # center vertical of the drawing area
-        for i, value in enumerate(self.audio_sample):
+        for value in self.audio_sample:
             width = self.sizes.area.width / self.sizes.number - self.sizes.padding
-            width / 2
-            height = self.sizes.area.height * value
-            # if height == self.sizes.zero / 2 + 1:
-            #     height *= 0.5
-
-            height = min(height, self.max_height)
-
-            # Draw rectangle and arcs for rounded ends
-            cr.rectangle(dx, center_y - height, width, height * 2)
-            # cr.arc(dx + radius, center_y - height, radius, 0, 2 * pi)
-            # cr.arc(dx + radius, center_y + height, radius, 0, 2 * pi)
-
+            height = min(self.sizes.area.height * value, float(self.max_height))
+            cr.rectangle(dx, center_y - height, width, height * 2.0)
             cr.close_path()
             dx += width + self.sizes.padding
+
         cr.fill()
+        cr.restore()
 
     def size_update(self, *args):
         """Update drawing geometry."""
@@ -354,16 +382,21 @@ class Spectrum:
 
 
 class SpectrumRender:
-    def __init__(self, mode=None, **kwargs):
+    def __init__(
+        self,
+        mode=None,
+        height: int = DEFAULT_CAVA_HEIGHT,
+        max_bar_height: int | None = None,
+        **kwargs,
+    ):
         super().__init__(**kwargs)
         self.mode = mode
-
-        self.draw = Spectrum()
+        self.height = height
+        self.draw = Spectrum(height=height, max_bar_height=max_bar_height)
         self.cava = Cava(self)
         self.cava.start()
 
     def get_spectrum_box(self):
-        # Get the spectrum box
         box = Overlay(
             h_align="center",
             v_align="center",
@@ -371,6 +404,6 @@ class SpectrumRender:
             h_expand=True,
             v_expand=True,
         )
-        box.set_size_request(120, 20)
+        box.set_size_request(120, self.height)
         box.add_overlay(self.draw.area)
         return box
