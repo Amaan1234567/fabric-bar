@@ -12,10 +12,10 @@ import subprocess
 from fabric.utils import get_relative_path
 from fabric.widgets.box import Box
 from fabric.widgets.overlay import Overlay
-from gi.repository import Gdk, GLib, Gtk
+from gi.repository import Gdk, GLib, Gtk  # type: ignore
 from loguru import logger
 
-DEFAULT_CAVA_HEIGHT = 20  # up from 20; tune to taste
+DEFAULT_CAVA_HEIGHT = 24  # up from 20; tune to taste
 
 
 class CavaWidget(Box):
@@ -129,8 +129,8 @@ class Cava:
         # Open dummy write end to prevent getting an EOF on our FIFO
         self.fifo_dummy_fd = os.open(self.path, os.O_WRONLY | os.O_NONBLOCK)
         self.io_watch_id = GLib.io_add_watch(
-            self.fifo_fd,
-            GLib.IO_IN,
+            self.fifo_fd,  # type: ignore
+            GLib.IO_IN,  # type: ignore
             self._io_callback,  # type: ignore
         )
 
