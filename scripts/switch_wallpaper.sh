@@ -6,7 +6,7 @@ wallust run "$WALLPAPER" -C ~/.config/wallust/wallust.toml
 x=$(seq 0 .01 1 | shuf | head -n1);
 y=$(seq 0 .01 1 | shuf | head -n1);
 THUMBNAIL="/tmp/wallpaper_thumb.png"
-awww img --transition-type outer --transition-pos "$x","$y" --transition-step 50 --transition-duration 0.9 --transition-fps 144 "$WALLPAPER" -a
+awww img --transition-type outer --transition-pos "$x","$y" --transition-step 255 --transition-duration 0.9 --transition-fps 144 "$WALLPAPER" -a
 pywalfox update
 # awww img -o HDMI-A-1 --transition-type outer --transition-pos "$x","$y" --transition-step 30 --transition-duration 0.9 --transition-fps 144 "$WALLPAPER"
 convert "$WALLPAPER" -resize 1280x720 "$THUMBNAIL"
