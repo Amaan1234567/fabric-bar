@@ -82,19 +82,7 @@ python -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 ```
-
-### 4. Build the smooth revealer extension
-
-```bash
-cd custom_widgets/
-gcc $(pkg-config --cflags gtk+-3.0) -fPIC -c hacktk.c -o libhacktk.o
-gcc -shared -o libhacktk.so libhacktk.o $(pkg-config --libs gtk+-3.0)
-```
-
-> [!NOTE]
-> Make sure the GTK3 dev packages installed correctly in step 1, otherwise this will fail.
-
-### 5. Color theme
+### 4. Color theme
 
 Generate a `colors.css` from your wallpaper using [wallust](https://github.com/dexpota/wallust) or [matugen](https://github.com/InioX/matugen):
 
