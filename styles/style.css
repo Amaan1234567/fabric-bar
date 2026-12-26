@@ -34,30 +34,6 @@
   transition: background 0.1s cubic-bezier(0.55, 0.68, 0.48, 1.682);
 }
 
-@keyframes animated-gradient {
-  0% {
-    background-position: 0% 0%;
-  }
-
-  50% {
-    background-position: 100% 0%;
-  }
-
-  100% {
-    background-position: 0% 0%;
-  }
-}
-
-#h-padding{
-  padding-left:3px;
-  padding-right:3px;
-}
-
-#v-padding{
-  padding-top:3px;
-  padding-bottom:3px;
-}
-
 #bar {
   background-color: var(--background);
 }
@@ -76,8 +52,8 @@
   border: solid;
   border-radius: 42px;
   border-width: 2px;
-  border-color: var(--color4);
-  box-shadow: var(--color4) 0px 0px 3px 4px;
+  border-color: var(--primary);
+  box-shadow: var(--primary) 0px 0px 3px 4px;
 }
 
 #screen-padding-left,
@@ -102,18 +78,17 @@
 
 #logout {
   margin-right: 15px;
-  color: white;
+  color: var(--on-background);
 }
 
 #active-window {
-  color: mix(var(--color4), var(--color5), 0.5);
+  color: var(--primary);
 }
 
 tooltip {
-  background-color: var(--background);
-  color: mix(var(--color5), white, 0.4);
+  background-color: var(--surface-container-high);
+  color: var(--on-surface);
   border-radius: 7px;
   padding: 4px 8px;
   font-size: 15px;
 }
-
