@@ -39,7 +39,7 @@ python-dateutil==4.0.0
 python-discovery==1.9.5
 PyYAML==6.0.3
 pyyaml_env_tag==1.1
-RapidFuzz==3.14.5
+RapidFuzz==4.0.1
 requests==2.33.1
 screen_brightness_control==0.27.1
 screeninfo==0.8.1
