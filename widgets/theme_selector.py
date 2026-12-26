@@ -97,7 +97,15 @@ class ThemeSelector(Window):
 
     def _on_search_changed(self, entry):
         search_text = entry.get_text().capitalize()
-        matches = [match[0] for match in process.extract(search_text, self.themes,scorer=SmithWaterman.normalized_similarity, limit=5)]
+        matches = [
+            match[0]
+            for match in process.extract(
+                search_text,
+                self.themes,
+                scorer=SmithWaterman.normalized_similarity,
+                limit=5,
+            )
+        ]
         for btn in self.theme_box.get_children():
             theme_name = btn.get_label()
             if theme_name in matches:
