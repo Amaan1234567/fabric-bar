@@ -11,8 +11,12 @@ from fabric.widgets.entry import Entry
 from fabric.widgets.eventbox import EventBox
 from fabric.widgets.scrolledwindow import ScrolledWindow
 from fabric.widgets.wayland import WaylandWindow as Window
-from gi.repository import Gdk  # type: ignore
+from gi.repository import Gdk, GLib  # type: ignore
 from loguru import logger
+from rapidfuzz import process
+from rapidfuzz.distance import SmithWaterman
+
+from custom_widgets.animated_revealer import AnimatedRevealerBox
 
 # Configuration
 # Update path to be relative to your project root or use an absolute path
@@ -70,8 +74,22 @@ class ThemeSelector(Window):
 
         self.scrolling.add(self.theme_box)
         self.content.add(self.scrolling)
-
-        self.event_box = EventBox(child=self.content)
+        self.revealer = AnimatedRevealerBox(
+            name="theme-selector-revealer",
+            child=self.content,
+            origin="bottom",
+            open_config={
+                "spring": None,
+                "bezier": (0.3, -0.06, 0, 1.02),
+                "duration_ms": 250,
+                "scale_from": 0.78,
+                "slide_offset": 28.0,
+                "corner_radius": 15.0,
+                "fade": False,
+                "reverse_on_close": True,
+            },
+        )
+        self.event_box = EventBox(child=self.revealer, name="theme-selector-eventbox")
         self.event_box.connect("key-release-event", self._handle_key_press)
 
         self.children = [self.event_box]
@@ -79,9 +97,10 @@ class ThemeSelector(Window):
 
     def _on_search_changed(self, entry):
         search_text = entry.get_text().capitalize()
+        matches = [match[0] for match in process.extract(search_text, self.themes,scorer=SmithWaterman.normalized_similarity, limit=5)]
         for btn in self.theme_box.get_children():
             theme_name = btn.get_label()
-            if search_text in theme_name:
+            if theme_name in matches:
                 btn.show()
             else:
                 btn.hide()
@@ -89,7 +108,8 @@ class ThemeSelector(Window):
     def show(self):
         super().show()
         # Ensure it has focus after showing
-        self.grab_focus()
+        self.revealer.set_reveal_child(True)
+        GLib.timeout_add(250, self.search_entry.grab_focus)
 
     def _handle_key_press(self, _, key: Gdk.EventKey):
         if key.keyval == Gdk.KEY_Escape:  # type: ignore
@@ -182,7 +202,8 @@ class ThemeSelector(Window):
         """Toggle the visibility of the theme selector window."""
         if self.is_hidden:
             self.show()
-            self.grab_focus()
+            self.revealer.set_reveal_child(True)
         else:
-            self.hide()
+            self.revealer.set_reveal_child(False)
+            GLib.timeout_add(250, self.hide)
         self.is_hidden = not self.is_hidden

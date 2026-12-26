@@ -1,12 +1,12 @@
 #theme-selector-window {
-    background-color: var(--backgroundWaybar);
-    padding: 20px;
-    border: 2px solid var(--color4);
-    border-radius: 15px;
+    
 }
 
 #main-theme-container {
     padding: 10px;
+    background-color: var(--backgroundWaybar);
+    border: 2px solid var(--color4);
+    border-radius: 15px;
 }
 
 #themes-scroll {

@@ -217,3 +217,4 @@ basic_dotfiles/.config/hypr/colors.lua
 basic_dotfiles/.config/kitty/kitty-colors.conf
 basic_dotfiles/.config/rofi/drun_theme.rasi
 logs/
+styles/colors.css.bak
