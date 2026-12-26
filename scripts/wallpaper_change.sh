@@ -9,7 +9,8 @@ WALLPAPER=$(find "$WALLPAPER_DIR" -type f \( -iname '*.jpg' -o -iname '*.png' -o
 # Check if a wallpaper was found
 if [[ -n "$WALLPAPER" ]]; then
     # Set the wallpaper using awww
-    wallust run "$WALLPAPER" -C ~/.config/wallust/wallust.toml
+    # wallust run "$WALLPAPER" -C ~/.config/wallust/wallust.toml
+    matugen image "$WALLPAPER" -m smart -t scheme-content --prefer saturation --lightness-dark -0.2 --lightness-light 0
     x=$(seq 0 .01 1 | shuf | head -n1);
     y=$(seq 0 .01 1 | shuf | head -n1);
     THUMBNAIL="/tmp/wallpaper_thumb.png"
@@ -19,7 +20,8 @@ if [[ -n "$WALLPAPER" ]]; then
     # awww img -o HDMI-A-1 --transition-type outer --transition-pos "$x","$y" --transition-step 60 --transition-duration 1.25 --transition-fps 100 "$WALLPAPER"
     # awww img -o DP-1 --transition-type outer --transition-pos "$x","$y" --transition-step 60 --transition-duration 1.25 --transition-fps 100 "$WALLPAPER"
     magick convert "$WALLPAPER" -resize 1280x720 "$THUMBNAIL"
-    asusctl aura effect static -c $(cat ~/rog_colors.txt)
+    color=$(tr -d '#[:space:]' < ~/rog_colors.txt)
+    asusctl aura effect static -c "$color"
     pkill -USR2 hyprlock
     # Send notification with thumbnail using swaync
     #swaync-client -rs

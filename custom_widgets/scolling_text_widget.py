@@ -67,6 +67,9 @@ class ScrollingLabel(Gtk.DrawingArea):
 
         self.connect("map", self._on_map)
         self.connect("unmap", self._on_unmap)
+        self.connect("map", self._on_map)
+        self.connect("unmap", self._on_unmap)
+        self.connect("style-updated", self._on_style_updated)
 
     # ── Visibility gating ───────────────────────────────────────
 
@@ -86,6 +89,11 @@ class ScrollingLabel(Gtk.DrawingArea):
             self._pause_source_id = None
 
     # ── Surface rendering ───────────────────────────────────────
+
+    def _on_style_updated(self, *_):
+        self._invalidate_surface()
+        self.queue_resize()
+        self.queue_draw()
 
     def _render_surface(self):
         style_context = self.get_style_context()

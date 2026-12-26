@@ -1,5 +1,6 @@
 #song-title {
   color: var(--primary);
+  padding:0;
 }
 
 #song-progress-bar trough {
