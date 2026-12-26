@@ -61,7 +61,7 @@ class ThemeSelector(Window):
         self.search_entry = Entry(placeholder="Search a theme...", name="search-entry")
         self.search_entry.connect("changed", self._on_search_changed)
         self.content.add(self.search_entry)
-
+        self.buttons_key_map = {}
         for theme in self.themes:
             # We use on_enter_notify_event to trigger a preview while hovering
             btn = Button(label=theme)
@@ -71,6 +71,7 @@ class ThemeSelector(Window):
             )
             btn.connect("clicked", lambda *args, t=theme: self._apply_theme(t))
             self.theme_box.add(btn)
+            self.buttons_key_map[theme] = btn
 
         self.scrolling.add(self.theme_box)
         self.content.add(self.scrolling)
@@ -97,6 +98,15 @@ class ThemeSelector(Window):
 
     def _on_search_changed(self, entry):
         search_text = entry.get_text().capitalize()
+        if search_text == "":
+            for child in self.theme_box.children:
+                self.theme_box.remove(child)
+            for theme in self.themes:
+                btn = self.buttons_key_map[theme]
+                self.theme_box.add(btn)
+            self.theme_box.show_all()
+            return
+
         matches = [
             match[0]
             for match in process.extract(
@@ -106,12 +116,12 @@ class ThemeSelector(Window):
                 limit=5,
             )
         ]
-        for btn in self.theme_box.get_children():
-            theme_name = btn.get_label()
-            if theme_name in matches:
-                btn.show()
-            else:
-                btn.hide()
+        for child in self.theme_box.children:
+            self.theme_box.remove(child)
+        for match in matches:
+            btn = self.buttons_key_map[match]
+            self.theme_box.add(btn)
+        self.theme_box.show_all()
 
     def show(self):
         super().show()
