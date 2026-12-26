@@ -1,7 +1,6 @@
-
 #notification-button {
-  background-color: var(--color4);
-  color: var(--background);
+  background-color: var(--primary);
+  color: var(--on-primary);
   border-radius: 7px;
   margin-top: 8px;
   margin-bottom: 8px;
@@ -15,16 +14,17 @@
   min-width: 430px;
   padding: 0;
   border-radius: 1rem;
-  background-color:transparent;
+  background-color: transparent;
 }
 
 #notification-revealer {
-  background-color: var(--backgroundWaybar);
+  background-color: var(--background-waybar);
 }
 
 #notification-content {
-  background-color: var(--backgroundWaybar);
+  background-color: var(--background-waybar);
 }
+
 #notification-info {
   padding: 5px;
   margin-top: 10px;
@@ -45,16 +45,16 @@
   padding-top: 5px;
 }
 
-#action-buttons>*>button {
+#action-buttons > * > button {
   border-radius: 10px;
-  background-color: var(--color4);
+  background-color: var(--primary);
   padding-top: 4px;
   padding-left: 4px;
   padding-right: 4px;
   padding-bottom: 4px;
 }
 
-#action-buttons>*>button>label {
+#action-buttons > * > button > label {
   font-size: 14px;
 }
 
@@ -63,7 +63,7 @@
   padding-bottom: 2px;
   padding-right: 7px;
   padding-left: 7px;
-  color: var(--color5);
+  color: var(--secondary-fixed);
   background-color: transparent;
 }
 
@@ -72,7 +72,7 @@
 }
 
 #notification-title {
-  color: lighter(var(--color4));
+  color: var(--primary);
   font-size: 20px;
 }
 
@@ -102,33 +102,33 @@
 
 #notification-item-title {
   font-size: 16px;
-  color: var(--color4);
+  color: var(--primary);
   font-weight: 900;
 }
 
 #notification-item-body {
   font-size: 14px;
-  color: var(--color4);
+  color: var(--primary);
   font-weight: 900;
 }
 
 #dnd-button {
   font-size: 16px;
   font-weight: 900;
-  color: var(--color4);
+  color: var(--primary);
   background-color: var(--background);
   border-radius: 7px;
-  border: solid 2px var(--color4);
+  border: solid 2px var(--primary);
   padding: 4px 8px;
 }
 
 #dnd-button.active {
-  background-color: var(--color4);
-  color: var(--background);
+  background-color: var(--primary);
+  color: var(--on-primary);
 }
 
 #notifications-panel-title-bar {
-  border: solid var(--color4);
+  border: solid var(--primary);
   padding-bottom: 10px;
   border-radius: 0px;
 }
@@ -138,7 +138,7 @@
   padding-top: 2px;
   padding-bottom: 2px;
   padding-right: 7px;
-  color: var(--color5);
+  color: var(--secondary-fixed);
   background-color: transparent;
 }
 
@@ -147,7 +147,7 @@
   padding-top: 2px;
   padding-bottom: 2px;
   padding-right: 7px;
-  color: var(--color5);
+  color: var(--secondary-fixed);
   background-color: transparent;
 }
 
@@ -159,7 +159,7 @@
 }
 
 #dismiss-all-button {
-  color: var(--color4);
+  color: var(--primary);
   border: solid 2px;
   border-radius: 7px;
   padding: 4px 8px;

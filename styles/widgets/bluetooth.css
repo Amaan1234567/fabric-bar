@@ -1,19 +1,19 @@
 #bluetooth-percentage {
   min-width: 0px;
   font-size: 14px;
-  color: var(--background);
+  color: var(--on-primary);
 }
 
 #bluetooth-icon {
   font-size: 18px;
   margin-right: 2px;
-  color: var(--background);
+  color: var(--on-primary);
 }
 
 #bluetooth-toggle {
   border-radius: 10px;
   border-width: 1px;
-  border-color: var(--color4);
+  border-color: var(--primary);
 }
 
 #bluetooth-toggle label {
@@ -21,17 +21,17 @@
 }
 
 .bluetooth-off {
-  color: var(--color4);
+  color: var(--primary);
   border: solid;
   background-color: transparent;
   border-width: 1px;
-  border-color: var(--color4);
+  border-color: var(--primary);
 }
 
 .bluetooth-on {
-  background-color: var(--color4);
-  color: var(--background);
+  background-color: var(--primary);
+  color: var(--on-primary);
   border-width: 1px;
-  border-color: var(--color4);
+  border-color: var(--primary);
   border: solid;
 }

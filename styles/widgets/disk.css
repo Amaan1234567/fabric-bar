@@ -1,22 +1,22 @@
 #disk-label {
-  color: var(--color6);
+  color: var(--tertiary-fixed);
   font-size: 18px;
   font-weight: 600;
 }
 
 #disk-usage-label {
-  color: white;
+  color: var(--on-background);
   font-size: 14px;
 }
 
 #disk-popup-window {
   background-color: transparent;
-  padding:20px;
+  padding: 20px;
 }
 
 #disk-popup-content {
   background-color: var(--background);
-  border: 1px solid shade(var(--color4), 0.85);
+  border: 1px solid shade(var(--primary), 0.85);
   border-radius: 12px;
   padding: 12px;
   margin-right: 10px;
@@ -25,22 +25,22 @@
 }
 
 #disk-stats-label {
-  color: mix(var(--color5), white, 0.4);
+  color: mix(var(--secondary-fixed), var(--on-background), 0.4);
   font-size: 13px;
   padding: 2px 4px;
 }
 
 #disk-unmounted-header {
   font-size: 16px;
-  color: var(--color10);
+  color: var(--secondary-container);
 }
 
 #disk-unmounted-label {
   font-size: 14px;
-  color: mix(var(--color5), white, 0.4);
+  color: mix(var(--secondary-fixed), var(--on-background), 0.4);
 }
 
 #disk-mount-button label {
-  font-size: 14;
-  color: var(--color3)
+  font-size: 14px;
+  color: var(--tertiary);
 }

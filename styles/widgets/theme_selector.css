@@ -1,11 +1,10 @@
 #theme-selector-window {
-    
 }
 
 #main-theme-container {
     padding: 10px;
-    background-color: var(--backgroundWaybar);
-    border: 2px solid var(--color4);
+    background-color: var(--background-waybar);
+    border: 2px solid var(--primary);
     border-radius: 15px;
 }
 
@@ -15,27 +14,28 @@
 }
 
 #themes-container button {
-    background-color: var(--color0);
-    color: var(--foreground);
+    background-color: var(--surface-container-lowest);
+    color: var(--on-background);
     padding: 8px;
     border-radius: 5px;
 }
 
 #themes-container button:focus {
-    background-color: var(--color4);
-    color: var(--background);
+    background-color: var(--primary);
+    color: var(--on-primary);
     border-radius: 12px;
 }
 
 #search-entry {
     background-color: var(--background);
-    color: var(--color4);
+    color: var(--primary);
     padding: 5px;
     border-radius: 10px;
     margin-bottom: 10px;
-    border: 2px solid var(--color4);
+    border: 2px solid var(--primary);
 }
+
 #search-entry:focus {
-    background-color: var(--color4);
-    color: var(--foreground);
+    background-color: var(--primary);
+    color: var(--on-primary);
 }

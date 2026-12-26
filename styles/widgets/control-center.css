@@ -1,14 +1,14 @@
-#control-center_window{
+#control-center_window {
   min-height: 900px;
-  padding:20px;
+  padding: 20px;
 }
 
 #control-center {
   border-radius: 20px;
   border: solid;
   border-width: 2px;
-  border-color: var(--color4);
-  background-color: var(--backgroundWaybar);
+  border-color: var(--primary);
+  background-color: var(--background-waybar);
   margin-right: 10px;
   padding: 20px;
   margin-left: 20px;
@@ -24,16 +24,16 @@
 }
 
 .wifi-off {
-  color: var(--color4);
+  color: var(--primary);
   border: solid;
   background-color: transparent;
   border-width: 1px;
-  border-color: var(--color4);
+  border-color: var(--primary);
 }
 
 .wifi-on {
-  background-color: var(--color4);
-  color: var(--background);
+  background-color: var(--primary);
+  color: var(--on-primary);
 }
 
 #mic-toggle {
@@ -41,8 +41,8 @@
 }
 
 #mic-toggle.mic-active {
-  background-color: var(--color4);
-  color: var(--background);
+  background-color: var(--primary);
+  color: var(--on-primary);
 }
 
 #mic-icon {
@@ -50,11 +50,11 @@
 }
 
 #mic-toggle.mic-muted {
-  color: var(--color4);
+  color: var(--primary);
   border: solid;
   background-color: transparent;
   border-width: 1px;
-  border-color: var(--color4);
+  border-color: var(--primary);
   padding-left: 13px;
   padding-right: 13px;
 }
@@ -62,8 +62,8 @@
 #performance-toggle {
   padding: 5px;
   border-radius: 10px;
-  background-color: var(--color4);
-  color: var(--background);
+  background-color: var(--primary);
+  color: var(--on-primary);
 }
 
 #gamemode-toggle-button {
@@ -72,13 +72,13 @@
 
 .gamemode-off {
   background-color: var(--background);
-  color: var(--color4);
-  border: solid 1px var(--color4);
+  color: var(--primary);
+  border: solid 1px var(--primary);
 }
 
 .gamemode-on {
-  background: var(--color4);
-  color: var(--background);
+  background: var(--primary);
+  color: var(--on-primary);
 }
 
 #status-label {
