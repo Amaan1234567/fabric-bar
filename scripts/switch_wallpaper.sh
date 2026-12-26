@@ -3,7 +3,7 @@
 WALLPAPER="$1"
 
 #wallust run "$WALLPAPER" -C ~/.config/wallust/wallust.toml
-matugen image "$WALLPAPER" -m smart -t scheme-content --prefer saturation
+matugen image "$WALLPAPER" -m smart -t scheme-content --prefer saturation --lightness-dark -0.2 --lightness-light 0
 x=$(seq 0 .01 1 | shuf | head -n1);
 y=$(seq 0 .01 1 | shuf | head -n1);
 THUMBNAIL="/tmp/wallpaper_thumb.png"
