@@ -6,3 +6,9 @@
 #battery-percent {
   font-size: 14px;
 }
+
+.battery-widget,
+#battery-glyph,
+#battery-percent {
+  color: var(--primary);
+}

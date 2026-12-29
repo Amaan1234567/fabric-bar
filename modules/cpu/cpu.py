@@ -149,15 +149,15 @@ class Cpu(Box):
         # Frequency line
         if cur_freq and getattr(cur_freq, "current", None):
             freq_val = cur_freq.current / 1000
-            freq_color = (
-                "#A3DC9A"
-                if freq_val <= 1.0
-                else "#FCF67E"
-                if freq_val < 3.5
-                else "#FF5454"
-            )
+            # freq_color = (
+            #     "#A3DC9A"
+            #     if freq_val <= 1.0
+            #     else "#FCF67E"
+            #     if freq_val < 3.5
+            #     else "#FF5454"
+            # )
             lines.append(
-                f'Freq: <span foreground="{freq_color}">{freq_val:.2f} GHz</span>'
+                f'Freq: <span >{freq_val:.2f} GHz</span>'
             )
 
         # Core usage line
@@ -173,15 +173,15 @@ class Cpu(Box):
         # Temperature line (omitted gracefully if sensor is missing)
         if cpu_temp and getattr(cpu_temp, "current", None) is not None:
             temp_val = cpu_temp.current
-            temp_color = (
-                "#A3DC9A"
-                if temp_val <= 45
-                else "#FCF67E"
-                if temp_val <= 75
-                else "#FF5454"
-            )
+            # temp_color = (
+            #     "#A3DC9A"
+            #     if temp_val <= 45
+            #     else "#FCF67E"
+            #     if temp_val <= 75
+            #     else "#FF5454"
+            # )
             lines.append(
-                f'Temp: <span foreground="{temp_color}">{temp_val:.1f}\u00b0C</span>'
+                f'Temp: <span >{temp_val:.1f}\u00b0C</span>'
             )
 
         # Fan speed line (omitted gracefully on fanless/unsupported systems)

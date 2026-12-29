@@ -49,7 +49,7 @@
 }
 
 #cpu-stats-label {
-  color: mix(var(--secondary-fixed), var(--on-background), 0.8);
+  color: mix(var(--secondary), var(--on-background), 0.8);
   font-size: 13px;
   padding: 2px 4px 0 4px;
 }

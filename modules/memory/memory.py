@@ -130,32 +130,32 @@ class Memory(Box):
         if ram is None or swap is None:
             return "<b>Memory</b>"
 
-        ram_color = (
-            "#A3DC9A"
-            if ram.percent <= 50
-            else "#FCF67E"
-            if ram.percent <= 80
-            else "#FF5454"
-        )
-        swap_color = (
-            "#A3DC9A"
-            if swap.percent <= 50
-            else "#FCF67E"
-            if swap.percent <= 80
-            else "#FF5454"
-        )
+        # ram_color = (
+        #     "#A3DC9A"
+        #     if ram.percent <= 50
+        #     else "#FCF67E"
+        #     if ram.percent <= 80
+        #     else "#FF5454"
+        # )
+        # swap_color = (
+        #     "#A3DC9A"
+        #     if swap.percent <= 50
+        #     else "#FCF67E"
+        #     if swap.percent <= 80
+        #     else "#FF5454"
+        # )
 
         return "\n".join(
             [
                 "<b>Memory</b>",
                 (
-                    f'RAM: <span foreground="{ram_color}">'
+                    f'RAM: <span >'
                     f"{ram.used / CONVERSION_CONST:.2f} / "
                     f"{ram.total / CONVERSION_CONST:.2f} GB"
                     f" ({ram.percent}%)</span>"
                 ),
                 (
-                    f'SWAP: <span foreground="{swap_color}">'
+                    f'SWAP: <span >'
                     f"{swap.used / CONVERSION_CONST:.2f} / "
                     f"{swap.total / CONVERSION_CONST:.2f} GB"
                     f" ({swap.percent}%)</span>"

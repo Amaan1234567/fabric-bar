@@ -10,7 +10,7 @@
 }
 
 #audio-icon {
-  color: var(--on-primary);
+  color: var(--background);
   font-size: 18px;
   font-weight: 600;
   padding-top: 2px;
@@ -27,14 +27,14 @@
   border: solid;
   border-width: 1px;
   border-radius: 5px;
-  border-color: var(--on-primary);
+  border-color: var(--background);
   min-width: 55px;
   min-height: 10px;
 }
 
 #audio-scale highlight {
   border-radius: 5px;
-  background: var(--on-primary);
+  background: var(--background);
 }
 
 /* ── Popup window ─────────────────────────────────────────────── */

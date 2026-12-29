@@ -33,7 +33,7 @@
 
 .wifi-on {
   background-color: var(--primary);
-  color: var(--on-primary);
+  color: var(--background);
 }
 
 #mic-toggle {
@@ -42,7 +42,7 @@
 
 #mic-toggle.mic-active {
   background-color: var(--primary);
-  color: var(--on-primary);
+  color: var(--background);
 }
 
 #mic-icon {
@@ -63,7 +63,7 @@
   padding: 5px;
   border-radius: 10px;
   background-color: var(--primary);
-  color: var(--on-primary);
+  color: var(--background);
 }
 
 #gamemode-toggle-button {
@@ -78,9 +78,35 @@
 
 .gamemode-on {
   background: var(--primary);
-  color: var(--on-primary);
+  color: var(--background);
 }
 
 #status-label {
   font-size: 17px;
+}
+
+#bluetooth-toggle {
+  border-radius: 10px;
+  border-width: 1px;
+  border-color: var(--primary);
+}
+
+#bluetooth-toggle label {
+  font-size: 25px;
+}
+
+.bluetooth-off {
+  color: var(--primary);
+  border: solid;
+  background-color: transparent;
+  border-width: 1px;
+  border-color: var(--primary);
+}
+
+.bluetooth-on {
+  background-color: var(--primary);
+  color: var(--background);
+  border-width: 1px;
+  border-color: var(--primary);
+  border: solid;
 }
