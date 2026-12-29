@@ -10,7 +10,7 @@ WALLPAPER=$(find "$WALLPAPER_DIR" -type f \( -iname '*.jpg' -o -iname '*.png' -o
 if [[ -n "$WALLPAPER" ]]; then
     # Set the wallpaper using awww
     # wallust run "$WALLPAPER" -C ~/.config/wallust/wallust.toml
-    matugen image "$WALLPAPER" -m smart -t scheme-content --prefer saturation --lightness-dark -0.2 --lightness-light 0
+    matugen image "$WALLPAPER" -m smart -t scheme-content --prefer saturation --lightness-dark -0.1 --lightness-light 0
     x=$(seq 0 .01 1 | shuf | head -n1);
     y=$(seq 0 .01 1 | shuf | head -n1);
     THUMBNAIL="/tmp/wallpaper_thumb.png"
