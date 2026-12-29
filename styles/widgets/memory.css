@@ -1,5 +1,5 @@
 #memory-label {
-  color: var(--tertiary-fixed);
+  color: var(--tertiary);
   font-size: 15px;
   font-weight: 600;
   padding: 10px;
@@ -46,11 +46,23 @@
 }
 
 #memory-stats-label {
-  color: mix(var(--secondary-fixed), var(--on-background), 0.4);
+  color: mix(var(--secondary), var(--on-background), 0.8);
   font-size: 13px;
   padding: 2px 4px 0 4px;
 }
 
-#flow-graph {
-  color: var(--secondary-fixed);
+#memory-flow-graph {
+  color: var(--primary);
+}
+
+#memory-flow-graph .axis-line {
+    color: var(--primary);
+}
+
+#memory-flow-graph .grid-line {
+    color: var(--primary);
+}
+
+#memory-flow-graph .axis-label {
+    color: var(--primary);
 }

@@ -3,7 +3,7 @@
 }
 
 #cpu-label {
-  color: var(--tertiary-fixed);
+  color: var(--tertiary);
   font-size: 20px;
   font-weight: 600;
   padding: 10px;
@@ -42,14 +42,14 @@
   margin-bottom: 10px;
 }
 
-#flow-graph {
+#cpu-flow-graph {
   color: var(--primary);
   min-height: 50px;
   min-width: 100px;
 }
 
 #cpu-stats-label {
-  color: mix(var(--secondary-fixed), var(--on-background), 0.4);
+  color: mix(var(--secondary-fixed), var(--on-background), 0.8);
   font-size: 13px;
   padding: 2px 4px 0 4px;
 }
@@ -57,4 +57,17 @@
 #cpu-stats-label tt {
   font-size: 12px;
   letter-spacing: 1px;
+}
+
+
+#cpu-flow-graph .axis-line {
+    color: var(--primary);
+}
+
+#cpu-flow-graph .grid-line {
+    color: var(--primary);
+}
+
+#cpu-flow-graph .axis-label {
+    color: var(--primary);
 }

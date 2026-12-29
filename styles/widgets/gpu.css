@@ -72,17 +72,41 @@
 #gpu-vram-graph {
   min-height: 50px;
   min-width: 200px;
-  color: var(--secondary-fixed);
+  color: var(--secondary);
+}
+
+#gpu-vram-graph .axis-line {
+    color: var(--primary);
+}
+
+#gpu-vram-graph .grid-line {
+    color: var(--primary);
+}
+
+#gpu-vram-graph .axis-label {
+    color: var(--primary);
+}
+
+#gpu-core-graph .axis-line {
+    color: var(--primary);
+}
+
+#gpu-core-graph .grid-line {
+    color: var(--primary);
+}
+
+#gpu-core-graph .axis-label {
+    color: var(--primary);
 }
 
 #gpu-graph-label {
-  color: mix(var(--secondary-fixed), var(--on-background), 0.6);
+  color: mix(var(--secondary), var(--on-background), 0.8);
   font-size: 12px;
   padding: 2px 4px 0 4px;
 }
 
 #gpu-stats-label {
-  color: mix(var(--secondary-fixed), var(--on-background), 0.4);
+  color: mix(var(--secondary), var(--on-background), 0.8);
   font-size: 13px;
   padding: 4px 4px 0 4px;
 }

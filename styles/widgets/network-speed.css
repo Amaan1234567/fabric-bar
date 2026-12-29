@@ -1,17 +1,21 @@
 #download-icon {
   font-size: 16px;
+  color: var(--foreground);
 }
 
 #download-speed {
   font-size: 14px;
+  color: var(--foreground);
 }
 
 #upload-icon {
   font-size: 16px;
+  color: var(--foreground);
 }
 
 #upload-speed {
   font-size: 14px;
+  color: var(--foreground);
 }
 
 #network-speed-popup-window {
@@ -38,17 +42,41 @@
 #network-upload-graph {
   min-height: 50px;
   min-width: 200px;
-  color: var(--secondary-fixed);
+  color: var(--secondary);
+}
+
+#network-download-graph .axis-line {
+    color: var(--primary);
+}
+
+#network-download-graph .grid-line {
+    color: var(--primary);
+}
+
+#network-download-graph .axis-label {
+    color: var(--primary);
+}
+
+#network-upload-graph .axis-line {
+    color: var(--primary);
+}
+
+#network-upload-graph .grid-line {
+    color: var(--primary);
+}
+
+#network-upload-graph .axis-label {
+    color: var(--primary);
 }
 
 #network-speed-graph-label {
-  color: mix(var(--secondary-fixed), var(--on-background), 0.6);
+  color: mix(var(--secondary), var(--on-background), 0.8);
   font-size: 12px;
   padding: 2px 4px 0 4px;
 }
 
 #network-speed-processes-label {
-  color: mix(var(--secondary-fixed), var(--on-background), 0.4);
+  color: mix(var(--secondary), var(--on-background), 0.8);
   font-size: 13px;
   padding: 6px 4px 0 4px;
   border-top: 1px solid alpha(var(--on-background), 0.06);

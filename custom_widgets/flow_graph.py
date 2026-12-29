@@ -9,7 +9,7 @@ from typing import Any
 
 import cairo
 import gi
-from gi.repository import Gtk, Pango, PangoCairo  # type: ignore
+from gi.repository import Gdk, Gtk, Pango, PangoCairo  # type: ignore
 
 from utils.animator import Animator, _cubic_bezier
 
@@ -154,6 +154,7 @@ class FlowGraph(Gtk.DrawingArea):
         self._animator.connect("notify::value", self._on_tick)
         self._animator.connect("finished", self._on_finished)
 
+        self.connect("style-updated", lambda *_: self.queue_draw())
         self.connect("destroy", self._on_destroy)
 
     # ── public API ─────────────────────────────────────────────────────────
@@ -204,6 +205,31 @@ class FlowGraph(Gtk.DrawingArea):
     def _on_destroy(self, *_args):
         self._animator.pause()
 
+    # ── CSS sub-element helpers ────────────────────────────────────────────
+
+    def _sub_rgba(
+        self,
+        style_class: str,
+        fallback: tuple[float, float, float, float],
+    ) -> tuple[float, float, float, float]:
+        """Resolve color from ``#<widget-name> .<style_class>`` with fallback."""
+        base_ctx = self.get_style_context()
+        path = base_ctx.get_path().copy()
+        path.append_type(Gtk.DrawingArea)
+        idx = path.length() - 1
+        path.iter_add_class(idx, style_class)
+
+        ctx = Gtk.StyleContext()
+        ctx.set_path(path)
+        screen = self.get_screen()
+        if screen is not None:
+            ctx.set_screen(screen)
+
+        rgba: Gdk.RGBA = ctx.get_color(Gtk.StateFlags.NORMAL)
+        if rgba.alpha == 0.0 and (rgba.red + rgba.green + rgba.blue) == 0.0:
+            return fallback
+        return (rgba.red, rgba.green, rgba.blue, rgba.alpha)
+
     # ── geometry helpers ───────────────────────────────────────────────────
 
     def _normalize(self, raw: list[float]) -> list[tuple[float, float]]:
@@ -246,12 +272,13 @@ class FlowGraph(Gtk.DrawingArea):
         w = self.get_allocated_width()
         h = self.get_allocated_height()
 
-        # ── CSS colour (same pattern as ScrollingLabel) ──────────
         style_context = self.get_style_context()
         rgba = style_context.get_color(Gtk.StateFlags.NORMAL)
 
         line_rgba = (rgba.red, rgba.green, rgba.blue, rgba.alpha)
-        grid_rgba = (1.0, 1.0, 1.0, 0.4)
+        axis_rgba = self._sub_rgba("axis-line", line_rgba)
+        grid_rgba = self._sub_rgba("grid-line", (rgba.red, rgba.green, rgba.blue, 0.25))
+        label_rgba = self._sub_rgba("axis-label", (rgba.red, rgba.green, rgba.blue, 0.65))
 
         y_off = self.y_axis_width if self.y_axis else 0
         pad = self.padding
@@ -262,51 +289,40 @@ class FlowGraph(Gtk.DrawingArea):
             cr.rectangle(0, 0, w, h)
             cr.fill()
 
-        # ── Y-axis labels + grid ────────────────────────────────
+        # ── Y-axis labels, axis line & grid ────────────────────
         if self.grid_lines > 0:
             draw_h = h - 2 * pad
+            font_desc = style_context.get_font(Gtk.StateFlags.NORMAL)
+            font_desc.set_size(int(8.5 * Pango.SCALE))
 
-            for i in range(self.grid_lines + 2):
+            if self.y_axis:
+                cr.set_source_rgba(*axis_rgba)
+                cr.set_line_width(0.8)
+                cr.move_to(pad + y_off, pad)
+                cr.line_to(pad + y_off, h - pad)
+                cr.stroke()
+
+            for i in range(1, self.grid_lines + 2):
                 frac = i / (self.grid_lines + 1)
                 y = pad + frac * draw_h
+                is_bottom = i == self.grid_lines + 1
 
-                # grid line (skip top edge i=0 and bottom edge i=grid_lines+1)
-                if 0 < i < self.grid_lines + 1:
-                    cr.set_source_rgba(*grid_rgba)
-                    cr.set_line_width(0.5)
-                    cr.move_to(pad + y_off, y)
-                    cr.line_to(w - pad, y)
-                    cr.stroke()
-
-                # Y-axis label
-                # ── Y-axis labels + grid ────────────────────────────────
-        if self.grid_lines > 0:
-            draw_h = h - 2 * pad
-
-            for i in range(self.grid_lines + 2):
-                frac = i / (self.grid_lines + 1)
-                y = pad + frac * draw_h
-
-                # grid line at every breakpoint (including top/bottom edges)
-                cr.set_source_rgba(*grid_rgba)
-                cr.set_line_width(0.5)
+                cr.set_source_rgba(*(axis_rgba if is_bottom else grid_rgba))
+                cr.set_line_width(0.8 if is_bottom else 0.5)
                 cr.move_to(pad + y_off, y)
                 cr.line_to(w - pad, y)
                 cr.stroke()
 
-                # Y-axis label (skip top and bottom edges)
-                if self.y_axis and 0 < i < self.grid_lines + 1:
+                if self.y_axis and i <= self.grid_lines:
                     value = self.max_value - frac * (self.max_value - self.min_value)
                     label = self.y_axis_format.format(value)
 
                     layout = self.create_pango_layout(label)
-                    font_desc = style_context.get_font(Gtk.StateFlags.NORMAL)
-                    font_desc.set_size(int(8.5 * Pango.SCALE))
                     layout.set_font_description(font_desc)
                     layout.set_alignment(Pango.Alignment.RIGHT)
                     _lw, lh = layout.get_pixel_size()
 
-                    cr.set_source_rgba(rgba.red, rgba.green, rgba.blue, 0.35)
+                    cr.set_source_rgba(*label_rgba)
                     cr.move_to(pad, y - lh / 2)
                     PangoCairo.show_layout(cr, layout)
 
