@@ -1,16 +1,3 @@
-#wallpaper-icon {
-  color: var(--background);
-  font-size: 24px;
-  font-weight: 900;
-}
-
-#wallpaper-change-button {
-  padding-left: 20px;
-  padding-right: 20px;
-  border-radius: 10px;
-  background-color: var(--color4);
-}
-
 #wallpaper-selector-window button {
   padding: 0;
   margin: 0;
@@ -18,13 +5,13 @@
 }
 
 #wallpaper-selector-window button:focus {
-  border: solid var(--color4) 2px;
+  border: solid var(--primary) 2px;
   border-radius: 12px;
   background-size: cover;
 }
 
 #main-wallpaper-container {
-  background-color: var(--backgroundWaybar);
+  background-color: var(--background-waybar);
   border-radius: 20px;
 }
 
@@ -43,8 +30,7 @@
   transition: all 0.3s cubic-bezier(0.00, 0.00, 0.20, 1.00);
 }
 
-
 #loading-label {
-  color: var(--foreground);
+  color: var(--on-background);
   font-size: 18px;
 }

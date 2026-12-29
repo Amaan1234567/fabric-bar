@@ -1,7 +1,7 @@
 #clipboard-history-window {
-    background-color: var(--backgroundWaybar);
+    background-color: var(--background-waybar);
     padding: 20px;
-    border: 2px solid var(--color4);
+    border: 2px solid var(--primary);
     border-radius: 15px;
 }
 
@@ -10,36 +10,37 @@
 }
 
 #clipboard-element {
-    background-color: var(--color0);
-    color: var(--foreground);
+    background-color: var(--surface-container-lowest);
+    color: var(--on-background);
     padding: 8px;
     border-radius: 5px;
 }
 
 #clipboard-element:focus {
-    background-color: var(--color0);
-    color: var(--foreground);
+    background-color: var(--surface-container-lowest);
+    color: var(--on-background);
     border: solid;
     border-width: 2px;
-    border-color: var(--color4);
+    border-color: var(--primary);
     border-radius: 12px;
 }
 
-#clipboard-image{
+#clipboard-image {
     border-radius: 10px;
 }
 
-#clipboard-history-search-box{
+#clipboard-history-search-box {
     background-color: var(--background);
-    color: var(--color4);
+    color: var(--primary);
     padding: 5px;
     border-radius: 10px;
     margin-bottom: 10px;
-    border: 2px solid var(--color0);
-    margin : 5px;
+    border: 2px solid var(--surface-container-lowest);
+    margin: 5px;
 }
+
 #clipboard-history-search-box:focus {
     background-color: var(--background);
-    color: var(--foreground);
-    border-color: var(--color4);
+    color: var(--on-background);
+    border-color: var(--primary);
 }

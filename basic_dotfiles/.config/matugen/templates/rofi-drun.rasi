@@ -1,0 +1,105 @@
+* {
+    font-family: "JetBrainsMono Nerd Font";
+    background-color: {{colors.background.default.hex}}00;
+}
+
+prompt {
+    content: "select wifi";
+    padding: 0px;
+    margin: 0px;
+    font-size: 8px;
+}
+
+configuration {
+    show-icons: true;
+}
+
+window {
+    padding: 0px;
+    background-color: {{colors.background.default.hex}}CC;
+    border: 4px;
+    border-radius: 10px;
+    width: 45%;
+    height: 40%;
+    transparency: "real";
+}
+
+listview {
+    spacing: 5px;
+    orientation: vertical;
+}
+
+element {
+    padding: 5px;
+    background-color: transparent;
+    spacing: 10px;
+}
+
+element selected {
+    background-color: {{colors.primary.default.hex}};
+    horizontal-align: 0;
+}
+
+element-icon selected {
+    background-color: transparent;
+    horizontal-align: 0;
+}
+
+element-text selected {
+    text-color: {{colors.on_primary.default.hex}};
+}
+
+mainbox {
+    padding: 10px;
+    border: 4px;
+    border-radius: 10px;
+}
+
+inputbar {
+    padding: 1px;
+    spacing: 0px;
+    text-color: {{colors.tertiary.default.hex}};
+    children: [ "prompt", "textbox-prompt-colon", "entry" ];
+}
+
+case-indicator {
+    spacing: 0;
+    text-color: {{colors.tertiary.default.hex}};
+}
+
+entry {
+    text-color: {{colors.tertiary.default.hex}};
+    cursor: text;
+    spacing: 0;
+    placeholder-color: Gray;
+    placeholder: "Type to filter";
+}
+
+prompt {
+    spacing: 0;
+    text-color: {{colors.tertiary.default.hex}};
+}
+
+textbox-prompt-colon {
+    margin: 0px 0.3000em 0.0000em 0.0000em;
+    expand: false;
+    str: ":";
+    text-color: inherit;
+}
+
+scrollbar {
+    width: 4px;
+    padding: 0;
+    handle-width: 8px;
+    border: 0;
+    handle-color: {{colors.on_background.default.hex}};
+}
+
+element-text {
+    text-color: {{colors.tertiary.default.hex}};
+    background-color: transparent;
+}
+
+element-icon {
+    size: 20px;
+}

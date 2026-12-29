@@ -2,13 +2,14 @@
 
 from collections import deque
 
+from fabric.utils import get_relative_path
 from fabric.widgets.box import Box
 from fabric.widgets.eventbox import EventBox
-from fabric.widgets.label import Label
 from fabric.widgets.overlay import Overlay
 from gi.repository import GLib  # type: ignore
 
 from custom_widgets.animated_cirular_scale import AnimatedCircularScale
+from custom_widgets.tinted_svg import TintedSvg
 from modules.memory.memory_popup import MemoryPopup
 from services.system_service import SystemService
 from utils.popup_manager import popup_manager
@@ -27,7 +28,13 @@ class Memory(Box):
         self.service = SystemService()
 
         # ── icon + circular progress ────────────────────────────
-        self.icon = Label("", name="memory-label")
+        self.icon = TintedSvg(
+            svg_file=get_relative_path("../../assets/memory.svg"),
+            name="memory-label",
+            size=20,
+            h_align="center",
+            v_align="center",
+        )
         self.progress_bar = AnimatedCircularScale(
             name="memory-progress-bar",
             value=0,
@@ -130,32 +137,32 @@ class Memory(Box):
         if ram is None or swap is None:
             return "<b>Memory</b>"
 
-        ram_color = (
-            "#A3DC9A"
-            if ram.percent <= 50
-            else "#FCF67E"
-            if ram.percent <= 80
-            else "#FF5454"
-        )
-        swap_color = (
-            "#A3DC9A"
-            if swap.percent <= 50
-            else "#FCF67E"
-            if swap.percent <= 80
-            else "#FF5454"
-        )
+        # ram_color = (
+        #     "#A3DC9A"
+        #     if ram.percent <= 50
+        #     else "#FCF67E"
+        #     if ram.percent <= 80
+        #     else "#FF5454"
+        # )
+        # swap_color = (
+        #     "#A3DC9A"
+        #     if swap.percent <= 50
+        #     else "#FCF67E"
+        #     if swap.percent <= 80
+        #     else "#FF5454"
+        # )
 
         return "\n".join(
             [
                 "<b>Memory</b>",
                 (
-                    f'RAM: <span foreground="{ram_color}">'
+                    f"RAM: <span >"
                     f"{ram.used / CONVERSION_CONST:.2f} / "
                     f"{ram.total / CONVERSION_CONST:.2f} GB"
                     f" ({ram.percent}%)</span>"
                 ),
                 (
-                    f'SWAP: <span foreground="{swap_color}">'
+                    f"SWAP: <span >"
                     f"{swap.used / CONVERSION_CONST:.2f} / "
                     f"{swap.total / CONVERSION_CONST:.2f} GB"
                     f" ({swap.percent}%)</span>"

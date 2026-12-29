@@ -3,13 +3,14 @@
 import typing
 from collections import deque
 
+from fabric.utils import get_relative_path
 from fabric.widgets.box import Box
 from fabric.widgets.eventbox import EventBox
-from fabric.widgets.label import Label
 from fabric.widgets.overlay import Overlay
 from gi.repository import GLib  # type: ignore
 
 from custom_widgets.animated_cirular_scale import AnimatedCircularScale
+from custom_widgets.tinted_svg import TintedSvg
 from modules.cpu.cpu_popup import CpuPopup
 from services.system_service import SystemService
 from utils.popup_manager import popup_manager
@@ -26,8 +27,8 @@ class Cpu(Box):
         self.service = SystemService()
 
         # ── icon + circular progress (unchanged layout) ─────────────
-        self.icon = Label(
-            label="",
+        self.icon = TintedSvg(
+            svg_file=get_relative_path("../../assets/cpu.svg"),
             name="cpu-label",
             size=20,
             h_align="center",
@@ -149,16 +150,14 @@ class Cpu(Box):
         # Frequency line
         if cur_freq and getattr(cur_freq, "current", None):
             freq_val = cur_freq.current / 1000
-            freq_color = (
-                "#A3DC9A"
-                if freq_val <= 1.0
-                else "#FCF67E"
-                if freq_val < 3.5
-                else "#FF5454"
-            )
-            lines.append(
-                f'Freq: <span foreground="{freq_color}">{freq_val:.2f} GHz</span>'
-            )
+            # freq_color = (
+            #     "#A3DC9A"
+            #     if freq_val <= 1.0
+            #     else "#FCF67E"
+            #     if freq_val < 3.5
+            #     else "#FF5454"
+            # )
+            lines.append(f"Freq: <span >{freq_val:.2f} GHz</span>")
 
         # Core usage line
         if per_core_usage:
@@ -173,16 +172,14 @@ class Cpu(Box):
         # Temperature line (omitted gracefully if sensor is missing)
         if cpu_temp and getattr(cpu_temp, "current", None) is not None:
             temp_val = cpu_temp.current
-            temp_color = (
-                "#A3DC9A"
-                if temp_val <= 45
-                else "#FCF67E"
-                if temp_val <= 75
-                else "#FF5454"
-            )
-            lines.append(
-                f'Temp: <span foreground="{temp_color}">{temp_val:.1f}\u00b0C</span>'
-            )
+            # temp_color = (
+            #     "#A3DC9A"
+            #     if temp_val <= 45
+            #     else "#FCF67E"
+            #     if temp_val <= 75
+            #     else "#FF5454"
+            # )
+            lines.append(f"Temp: <span >{temp_val:.1f}\u00b0C</span>")
 
         # Fan speed line (omitted gracefully on fanless/unsupported systems)
         if cpu_fan_speed and getattr(cpu_fan_speed, "current", None) is not None:

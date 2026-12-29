@@ -53,6 +53,7 @@ class MemoryPopup(PopupWindow):
         )
 
         self.graph = FlowGraph(
+            name="memory-flow-graph",
             values=[],
             min_value=0,
             max_value=100,

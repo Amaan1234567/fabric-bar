@@ -9,29 +9,3 @@
   margin-right: 2px;
   color: var(--background);
 }
-
-#bluetooth-toggle {
-  border-radius: 10px;
-  border-width: 1px;
-  border-color: var(--color4);
-}
-
-#bluetooth-toggle label {
-  font-size: 25px;
-}
-
-.bluetooth-off {
-  color: var(--color4);
-  border: solid;
-  background-color: transparent;
-  border-width: 1px;
-  border-color: var(--color4);
-}
-
-.bluetooth-on {
-  background-color: var(--color4);
-  color: var(--background);
-  border-width: 1px;
-  border-color: var(--color4);
-  border: solid;
-}

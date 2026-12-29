@@ -5,8 +5,8 @@
 
 #logout-box {
   padding: 5px;
-  background-color: var(--backgroundWaybar);
-  border: 2px solid var(--color4);
+  background-color: var(--background-waybar);
+  border: 2px solid var(--primary);
   border-radius: 30px;
   padding: 10px;
   margin-bottom: 10px;
@@ -15,18 +15,17 @@
 
 #logout-box button {
   background-color: transparent;
-  color: white;
+  color: var(--on-background);
   padding: 10px;
   border-radius: 25px;
   transition: all 0.3s cubic-bezier(0.00, 0.00, 0.20, 1.00);
 }
 
 #logout-box button:hover {
-  background-color: var(--color4);
-  color: var(--background);
+  background-color: var(--primary);
+  color: var(--on-primary);
 }
 
 #logout {
-  /* padding: 0 10px; */
-  color: var(--color3);
+  color: var(--tertiary);
 }

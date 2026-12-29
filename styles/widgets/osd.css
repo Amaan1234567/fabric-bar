@@ -9,17 +9,17 @@
   padding: 10px;
   margin-right: 40px;
   margin-top: 80px;
-  background-color: alpha(var(--backgroundWaybar), 0.9);
+  background-color: alpha(var(--background-waybar), 0.9);
   border-radius: 10px;
   border: solid;
   border-width: 1px;
-  border-color: var(--color4);
+  border-color: var(--primary);
   margin-left: 10px;
   margin-bottom: 10px;
 }
 
 #osd-icon {
-  color: var(--color4);
+  color: var(--primary);
   font-size: 28px;
   font-weight: 600;
 }
@@ -29,7 +29,7 @@
   padding: 0;
   margin: 0;
   border-radius: 5px;
-  border-color: var(--color4);
+  border-color: var(--primary);
   min-height: 250px;
   min-width: 20px;
 }
@@ -37,7 +37,7 @@
 #volume-osd-scale highlight {
   all: unset;
   border-radius: 5px;
-  background: var(--color4);
+  background: var(--primary);
 }
 
 #brightness-osd-window {
@@ -51,16 +51,16 @@
   padding: 10px;
   margin-right: 40px;
   margin-bottom: 80px;
-  background-color: alpha(var(--backgroundWaybar), 0.8);
+  background-color: alpha(var(--background-waybar), 0.8);
   border-radius: 10px;
   border: solid;
   border-width: 1px;
-  border-color: var(--color4);
+  border-color: var(--primary);
   margin-left: 10px;
 }
 
 #brightness-osd-icon {
-  color: var(--color4);
+  color: var(--primary);
   font-size: 28px;
   font-weight: 600;
 }
@@ -70,7 +70,7 @@
   padding: 0;
   margin: 0;
   border-radius: 5px;
-  border-color: var(--color4);
+  border-color: var(--primary);
   min-height: 250px;
   min-width: 20px;
 }
@@ -78,5 +78,5 @@
 #brightness-osd-scale highlight {
   all: unset;
   border-radius: 5px;
-  background: var(--color4);
+  background: var(--primary);
 }

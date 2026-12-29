@@ -2,17 +2,53 @@
 and also extra details in tooltip.
 """
 
+import colorsys
+import html
+
 from fabric.widgets.box import Box
 from fabric.widgets.label import Label
+from gi.repository import Gdk, Gtk
 from loguru import logger
 
 from services.system_service import SystemService, UPowerDevice, UPowerDeviceState
 
+_STATE_CLASSES = ("battery-charging", "battery-discharging", "battery-full-state")
+_PROVIDER_KEY = "_battery_color_provider"
+
+
+def _color_for(percent: float, primary: Gdk.RGBA) -> Gdk.RGBA:
+    """Shift the hue from red (0%) to the primary color's hue (100%)."""
+    t = max(0.0, min(1.0, percent / 100.0))
+    hue, light, sat = colorsys.rgb_to_hls(primary.red, primary.green, primary.blue)
+    # Signed distance from red, going the short way round the color wheel.
+    offset = (hue + 0.5) % 1.0 - 0.5
+    r, g, b = colorsys.hls_to_rgb((offset * t) % 1.0, light, sat)
+    return Gdk.RGBA(r, g, b, primary.alpha)
+
+
+def set_battery_color(
+    widget: Gtk.Widget, percent: float | None, primary: Gdk.RGBA | None = None
+) -> None:
+    """Apply the blended color, or pass None to fall back to the stylesheet."""
+    ctx = widget.get_style_context()
+
+    old = getattr(widget, _PROVIDER_KEY, None)
+    if old is not None:
+        ctx.remove_provider(old)
+        setattr(widget, _PROVIDER_KEY, None)
+
+    if percent is None or primary is None:
+        return
+
+    color = _color_for(percent, primary)
+    provider = Gtk.CssProvider()
+    provider.load_from_data(f"* {{ color: {color.to_string()}; }}".encode())  # type: ignore
+    ctx.add_provider(provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)  # type: ignore
+    setattr(widget, _PROVIDER_KEY, provider)
+
 
 class BatteryWidget(Box):
-    """Battery widget that changes color based on battery percentage from green to red,
-    and tells extra info in tooltips like time to charge, battery health etc.
-    """
+    """Battery widget whose color is derived from the theme's primary color."""
 
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
@@ -24,13 +60,27 @@ class BatteryWidget(Box):
         self.add(self.glyph_label)
         self.add(self.percent_label)
 
-        # Subscribe to SystemService battery updates (adjust signal name/args to your Service API)
         self.service.battery_info_update.connect(self._on_battery_info_update)
+        # The box is never overridden, so its CSS color is always the live primary.
+        # This fires when the stylesheet is first applied and on every theme change.
+        self.get_style_context().add_class("battery-widget")
+        self.connect("style-updated", self._on_battery_info_update)
+        self._refresh()
+        # from gi.repository import GLib
+        # GLib.timeout_add(100, self._test_sweep)
 
+    def refresh_theme(self) -> None:
         self._refresh()
 
     def _on_battery_info_update(self, *_) -> None:
         self._refresh()
+
+    def _set_classes(self, widget: Gtk.Widget, classes: tuple[str, ...]) -> None:
+        ctx = widget.get_style_context()
+        for cls in _STATE_CLASSES:
+            ctx.remove_class(cls)
+        for cls in classes:
+            ctx.add_class(cls)
 
     def _refresh(self) -> bool:
         device: UPowerDevice | None = getattr(
@@ -39,31 +89,35 @@ class BatteryWidget(Box):
         if device is None:
             self.glyph_label.set_label("󰂑")
             self.percent_label.set_label("")
-            self.glyph_label.set_tooltip_text("No Battery Detected")
-            self.percent_label.set_tooltip_text("No Battery Detected")
+            for lbl in (self.glyph_label, self.percent_label):
+                self._set_classes(lbl, ())
+                set_battery_color(lbl, None)
+                lbl.set_tooltip_text("No Battery Detected")
             return True
 
-        logger.debug(f"UPower battery device: {device}")
-
-        self.percent = device.percentage
-        self.battery_health = self._compute_health(device)
+        percent = device.percentage
+        health = self._compute_health(device)
         plugged_in = self.service.power.is_plugged_in
-        self.charging = plugged_in or device.state in (
+        charging = plugged_in or device.state in (
             UPowerDeviceState.CHARGING,
             UPowerDeviceState.PENDING_CHARGE,
             UPowerDeviceState.FULLY_CHARGED,
         )
+
         if device.state == UPowerDeviceState.FULLY_CHARGED or (
-            self.charging and self.percent > 99
+            charging and percent > 99
         ):
             status = "fully-charged"
             secs = 0
-        elif self.charging:
+            state_cls = "battery-full-state"
+        elif charging:
             status = "charging"
             secs = device.time_to_full
+            state_cls = "battery-charging"
         elif device.state == UPowerDeviceState.DISCHARGING:
             status = "discharging"
             secs = device.time_to_empty
+            state_cls = "battery-discharging"
         else:
             status = device.state.name.lower().replace("_", "-")
             secs = (
@@ -71,23 +125,24 @@ class BatteryWidget(Box):
                 if device.time_to_empty > 0
                 else device.time_to_full
             )
+            state_cls = "battery-discharging"
 
-        self.time_left = self._format_time(secs, status)
+        glyph = self._map_glyph(percent, charging)
+        self.glyph_label.set_label(glyph)
+        self.percent_label.set_label(f"{percent:.0f}%")
 
-        glyph = self._map_glyph(self.percent, self.charging)
-        percent_color = self._get_color_for_percent(self.percent)
-        logger.debug(f"color interpolated based on battery %: {percent_color}")
+        ctx = self.get_style_context()
+        primary = ctx.get_color(ctx.get_state())  # type: ignore
+        for lbl in (self.glyph_label, self.percent_label):
+            self._set_classes(lbl, (state_cls,))
+            # While charging, show the plain primary color.
+            set_battery_color(
+                lbl, None if state_cls == "battery-charging" else percent, primary
+            )
 
-        self.glyph_label.set_markup(
-            f'<span foreground="{percent_color}">{glyph}</span>'
-        )
-        self.percent_label.set_markup(
-            f'<span foreground="{percent_color}">{self.percent:.0f}%</span>'
-        )
+        time_left = self._format_time(secs, status)
         voltage_line = f"<tt>{device.voltage:.2f} V</tt>" if device.voltage > 0 else ""
-        tooltip = self._make_tooltip(
-            status, self.percent, self.time_left, self.battery_health, voltage_line
-        )
+        tooltip = self._make_tooltip(status, percent, time_left, health, voltage_line)
         self.glyph_label.set_tooltip_markup(tooltip)
         self.percent_label.set_tooltip_markup(tooltip)
         return True
@@ -95,10 +150,6 @@ class BatteryWidget(Box):
     def _compute_health(self, device: UPowerDevice) -> str:
         if device.energy_full > 0 and device.energy_full_design > 0:
             health_pct = (device.energy_full / device.energy_full_design) * 100
-            logger.debug(
-                f"full_current_cap: {device.energy_full} Wh | "
-                f"full_design_cap: {device.energy_full_design} Wh"
-            )
             return f"{health_pct:.1f}%"
         if device.capacity > 0:
             return f"{device.capacity:.1f}%"
@@ -107,29 +158,14 @@ class BatteryWidget(Box):
     def _map_glyph(self, percent: float, charging: bool) -> str:
         if charging:
             return "󰠠"
-
-        glyphs = ["", "", "", "", ""]
+        # Nerd Font battery icons, empty to full.
+        glyphs = ["\uf244", "\uf243", "\uf242", "\uf241", "\uf240"]
         index = min(int(percent // 20), 4)
         return glyphs[index]
 
-    def _get_color_for_percent(self, percent: float) -> str:
-        """Return a pastel gradient color from red to green based on percent."""
-        percent = max(0, min(percent, 100)) / 100.0
-
-        # Pastel red (low %) to pastel green (high %)
-        red_start, green_start, blue_start = (252, 56, 56)
-        red_end, green_end, blue_end = (99, 252, 23)
-
-        r = int(red_start + (red_end - red_start) * percent)
-        g = int(green_start + (green_end - green_start) * percent)
-        b = int(blue_start + (blue_end - blue_start) * percent)
-
-        return f"#{r:02x}{g:02x}{b:02x}"
-
     def _format_time(self, secs: int, status: str) -> str:
-        """Returns remaining/charge time in a readable format."""
         if status == "fully-charged":
-            return " "
+            return " "
         if secs <= 0:
             logger.warning("UPower reported no time estimate (0s)")
             return "Unknown"
@@ -137,43 +173,51 @@ class BatteryWidget(Box):
         minutes = (secs % 3600) // 60
         return f"{hours}h {minutes}m"
 
+    def _test_sweep(self) -> bool:
+        ctx = self.get_style_context()
+        primary = ctx.get_color(ctx.get_state())  # type: ignore
+        self._test_percent = (getattr(self, "_test_percent", -1) + 1) % 101
+        self.percent_label.set_label(f"{self._test_percent}%")
+        for lbl in (self.glyph_label, self.percent_label):
+            set_battery_color(lbl, self._test_percent, primary)
+        return True  # keep repeating
+
     def _make_tooltip(
         self, state: str, percent: float, time: str, health: str, voltage: str
     ) -> str:
-        """Creates the pango markup tooltip based on battery state and returns as str."""
         percent_str = f"{percent:.0f}%"
+        safe_health = html.escape(health)
+        safe_time = html.escape(time)
+        voltage_markup = f"<b>Voltage:</b> <tt>{voltage}</tt>" if voltage else ""
 
         if state == "charging":
-            color = "#a6e3a1"
-            return (
-                f'<b><span foreground="{color}">Charging</span></b>\n'
-                f"<b>Level:</b> {percent_str}\n"
-                f"<b>Time to Full:</b> <tt>{time}</tt>\n"
-                f'<b>Health:</b> <span foreground="#89dceb">{health}</span>\n'
-                f'<b>Voltage:</b> <span foreground="#06B6D4">{voltage}</span>'
-            )
+            lines = [
+                "<b>Charging</b>",
+                f"<b>Level:</b> {percent_str}",
+                f"<b>Time to Full:</b> <tt>{safe_time}</tt>",
+                f"<b>Health:</b> {safe_health}",
+            ]
+        elif state == "discharging":
+            lines = [
+                "<b>On Battery</b>",
+                f"<b>Level:</b> {percent_str}",
+                f"<b>Time Left:</b> <tt>{safe_time}</tt>",
+                f"<b>Health:</b> {safe_health}",
+            ]
+        elif state == "fully-charged":
+            lines = [
+                "<b>Fully Charged</b>",
+                f"<b>Level:</b> {percent_str}",
+                f"<b>Health:</b> {safe_health}",
+            ]
+        else:
+            lines = [
+                f"<b>Status:</b> {html.escape(state.capitalize())}",
+                f"<b>Level:</b> {percent_str}",
+                f"<b>Health:</b> {safe_health}",
+            ]
 
-        if state == "discharging":
-            color = "#f9e2af"
-            return (
-                f'<b><span foreground="{color}">On Battery</span></b>\n'
-                f"<b>Level:</b> {percent_str}\n"
-                f"<b>Time Left:</b> <tt>{time}</tt>\n"
-                f'<b>Health:</b> <span foreground="#f38ba8">{health}</span>\n'
-                f'<b>Voltage:</b> <span foreground="#06B6D4">{voltage}</span>'
-            )
+        if voltage_markup:
+            lines.append(voltage_markup)
 
-        if state == "fully-charged":
-            color = "#94e2d5"
-            return (
-                f'<b><span foreground="{color}">Fully Charged</span></b>\n'
-                f"<b>Level:</b> {percent_str}\n"
-                f'<b>Health:</b> <span foreground="#89b4fa">{health}</span>\n'
-                f'<b>Voltage:</b> <span foreground="#06B6D4">{voltage}</span>'
-            )
-
-        return (
-            f"<b>Status:</b> {state.capitalize()}\n"
-            f"<b>Level:</b> {percent_str}\n"
-            f'<b>Health:</b> <span foreground="#f2cdcd">{health}</span>'
-        )
+        return "\n".join(lines)

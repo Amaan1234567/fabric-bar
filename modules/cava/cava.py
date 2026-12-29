@@ -246,14 +246,16 @@ class AttributeDict(dict):
 class Spectrum:
     """Spectrum drawing."""
 
+    DEFAULT_RGBA = (0.647, 0.784, 1.0, 1.0)
+
     def __init__(
         self, height: int = DEFAULT_CAVA_HEIGHT, max_bar_height: int | None = None
     ):
         self.silence_value = 0
         self.audio_sample = []
-        self.color = None
-        self._cached_color = None
-        self._color_file_mtime = 0
+        self.color: tuple[float, float, float, float] = self.DEFAULT_RGBA
+        self._cached_color: tuple[float, float, float, float] | None = None
+        self._color_file_mtime = 0.0
 
         self.area = Gtk.DrawingArea()
         self.area.set_visible(True)
@@ -272,6 +274,25 @@ class Spectrum:
         self.area.set_size_request(-1, self.height)
         self.area.connect("configure-event", self.size_update)
         self.color_update()
+
+    @staticmethod
+    def _extract_hex_color(content: str) -> str | None:
+        patterns = (
+            r"@define-color\s+background\s+(#[0-9a-fA-F]{6})\b",
+            r"--background\s*:\s*(#[0-9a-fA-F]{6})\b",
+        )
+        for pattern in patterns:
+            match = re.search(pattern, content)
+            if match:
+                return match.group(1)
+        return None
+
+    @staticmethod
+    def _hex_to_rgba(hex_string: str) -> tuple[float, float, float, float]:
+        red = int(hex_string[1:3], 16) / 255.0
+        green = int(hex_string[3:5], 16) / 255.0
+        blue = int(hex_string[5:7], 16) / 255.0
+        return (red, green, blue, 1.0)
 
     def is_silence(self, value):
         """Check if volume level critically low during last iterations."""
@@ -302,7 +323,8 @@ class Spectrum:
         _add_rounded_rect(cr, 0.0, 0.0, area_w, area_h, box_radius)
         cr.clip()
 
-        cr.set_source_rgba(*self.color)  # type: ignore
+        rgba = self.color or self._cached_color or self.DEFAULT_RGBA
+        cr.set_source_rgba(*rgba)  # type: ignore
         dx = 0.0
         center_y = area_h + y_offset
 
@@ -333,54 +355,45 @@ class Spectrum:
         """Set drawing color with caching to avoid file reads on every frame."""
         color_file = get_relative_path("../../styles/colors.css")
         try:
-            # Check if file has been modified
             current_mtime = os.path.getmtime(color_file)
             if current_mtime != self._color_file_mtime or self._cached_color is None:
                 self._color_file_mtime = current_mtime
 
-                hex_string = "#a5c8ff"  # default value
                 with open(color_file, "r") as f:
                     content = f.read()
-                    m = re.findall(r"--background: \s*(#[0-9a-fA-F]{6})", content)
-                if m:
-                    hex_string = m[0]
+
+                hex_string = self._extract_hex_color(content)
+                if hex_string:
                     logger.debug(
                         "color in hex obtained from colors.css in cava: " + hex_string
                     )
-
-                    red = int(hex_string[1:3], 16) / 255
-                    green = int(hex_string[3:5], 16) / 255
-                    blue = int(hex_string[5:7], 16) / 255
-                    self._cached_color = Gdk.RGBA(
-                        red=red, green=green, blue=blue, alpha=1.0
-                    )
+                    self._cached_color = self._hex_to_rgba(hex_string)
+                elif self._cached_color is None:
+                    self._cached_color = self.DEFAULT_RGBA
 
             self.color = self._cached_color
         except Exception as e:
             logger.exception(e)
             if self._cached_color is None:
-                # Fallback to default color
-                self._cached_color = Gdk.RGBA(
-                    red=0.647, green=0.784, blue=1.0, alpha=1.0
-                )
-                self.color = self._cached_color
+                self._cached_color = self.DEFAULT_RGBA
+            self.color = self._cached_color
 
     def color_update(self):
-        """Set drawing color according to current settings by reading primary color from CSS."""
-        hex_string = "#a5c8ff"  # default value
+        """Set drawing color according to current settings by reading background color from CSS."""
+        color_file = get_relative_path("../../styles/colors.css")
         try:
-            with open(get_relative_path("../../styles/colors.css"), "r") as f:
+            with open(color_file, "r") as f:
                 content = f.read()
-                m = re.findall(r"--background: \s*(#[0-9a-fA-F]{6})", content)
-                if m:
-                    hex_string = m[0]
 
+            hex_string = self._extract_hex_color(content)
+            rgba = self._hex_to_rgba(hex_string) if hex_string else self.DEFAULT_RGBA
+            self._color_file_mtime = os.path.getmtime(color_file)
         except Exception as e:
             logger.exception(e)
-        red = int(hex_string[1:3], 16) / 255
-        green = int(hex_string[3:5], 16) / 255
-        blue = int(hex_string[5:7], 16) / 255
-        self.color = Gdk.RGBA(red=red, green=green, blue=blue, alpha=1.0)
+            rgba = self.DEFAULT_RGBA
+
+        self._cached_color = rgba
+        self.color = rgba
 
 
 class SpectrumRender:

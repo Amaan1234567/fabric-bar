@@ -2,17 +2,18 @@
 
 from fabric.utils import cooldown, exec_shell_command_async, get_relative_path
 from fabric.widgets.button import Button
-from fabric.widgets.label import Label
+
+from custom_widgets.tinted_svg import TintedSvg
 
 
 class WallpaperChangeButton(Button):
     """widget that triggers wallpaper change."""
 
     def __init__(self):
-        # Let Fabric handle SVG scaling automatically
-        self.icon = Label(
+        self.icon = TintedSvg(
+            svg_file=get_relative_path("../../assets/paintbrush.svg"),
             name="wallpaper-icon",
-            label="",  # This will scale the SVG properly
+            size=26,
             h_align="center",
             v_align="center",
         )
@@ -40,7 +41,7 @@ class WallpaperChangeButton(Button):
 
     @cooldown(1)
     def _change_wallpaper(self, _):
-        """Launch ROG Control Center."""
+        """Run the wallpaper change script."""
         exec_shell_command_async(
             'bash -c "' + get_relative_path('../../scripts/wallpaper_change.sh"')
         )
