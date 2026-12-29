@@ -149,13 +149,13 @@ class Memory(Box):
             [
                 "<b>Memory</b>",
                 (
-                    f'RAM: <span >'
+                    f"RAM: <span >"
                     f"{ram.used / CONVERSION_CONST:.2f} / "
                     f"{ram.total / CONVERSION_CONST:.2f} GB"
                     f" ({ram.percent}%)</span>"
                 ),
                 (
-                    f'SWAP: <span >'
+                    f"SWAP: <span >"
                     f"{swap.used / CONVERSION_CONST:.2f} / "
                     f"{swap.total / CONVERSION_CONST:.2f} GB"
                     f" ({swap.percent}%)</span>"

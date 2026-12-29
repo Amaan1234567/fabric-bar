@@ -42,8 +42,8 @@ def set_battery_color(
 
     color = _color_for(percent, primary)
     provider = Gtk.CssProvider()
-    provider.load_from_data(f"* {{ color: {color.to_string()}; }}".encode())
-    ctx.add_provider(provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)
+    provider.load_from_data(f"* {{ color: {color.to_string()}; }}".encode())  # type: ignore
+    ctx.add_provider(provider, Gtk.STYLE_PROVIDER_PRIORITY_USER + 1)  # type: ignore
     setattr(widget, _PROVIDER_KEY, provider)
 
 
@@ -104,7 +104,9 @@ class BatteryWidget(Box):
             UPowerDeviceState.FULLY_CHARGED,
         )
 
-        if device.state == UPowerDeviceState.FULLY_CHARGED or (charging and percent > 99):
+        if device.state == UPowerDeviceState.FULLY_CHARGED or (
+            charging and percent > 99
+        ):
             status = "fully-charged"
             secs = 0
             state_cls = "battery-full-state"
@@ -130,11 +132,13 @@ class BatteryWidget(Box):
         self.percent_label.set_label(f"{percent:.0f}%")
 
         ctx = self.get_style_context()
-        primary = ctx.get_color(ctx.get_state())
+        primary = ctx.get_color(ctx.get_state())  # type: ignore
         for lbl in (self.glyph_label, self.percent_label):
             self._set_classes(lbl, (state_cls,))
             # While charging, show the plain primary color.
-            set_battery_color(lbl, None if state_cls == "battery-charging" else percent, primary)
+            set_battery_color(
+                lbl, None if state_cls == "battery-charging" else percent, primary
+            )
 
         time_left = self._format_time(secs, status)
         voltage_line = f"<tt>{device.voltage:.2f} V</tt>" if device.voltage > 0 else ""
@@ -171,21 +175,20 @@ class BatteryWidget(Box):
 
     def _test_sweep(self) -> bool:
         ctx = self.get_style_context()
-        primary = ctx.get_color(ctx.get_state())
+        primary = ctx.get_color(ctx.get_state())  # type: ignore
         self._test_percent = (getattr(self, "_test_percent", -1) + 1) % 101
         self.percent_label.set_label(f"{self._test_percent}%")
         for lbl in (self.glyph_label, self.percent_label):
             set_battery_color(lbl, self._test_percent, primary)
         return True  # keep repeating
+
     def _make_tooltip(
         self, state: str, percent: float, time: str, health: str, voltage: str
     ) -> str:
         percent_str = f"{percent:.0f}%"
         safe_health = html.escape(health)
         safe_time = html.escape(time)
-        voltage_markup = (
-            f"<b>Voltage:</b> <tt>{voltage}</tt>" if voltage else ""
-        )
+        voltage_markup = f"<b>Voltage:</b> <tt>{voltage}</tt>" if voltage else ""
 
         if state == "charging":
             lines = [

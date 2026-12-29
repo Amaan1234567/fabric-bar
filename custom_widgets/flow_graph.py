@@ -278,7 +278,9 @@ class FlowGraph(Gtk.DrawingArea):
         line_rgba = (rgba.red, rgba.green, rgba.blue, rgba.alpha)
         axis_rgba = self._sub_rgba("axis-line", line_rgba)
         grid_rgba = self._sub_rgba("grid-line", (rgba.red, rgba.green, rgba.blue, 0.25))
-        label_rgba = self._sub_rgba("axis-label", (rgba.red, rgba.green, rgba.blue, 0.65))
+        label_rgba = self._sub_rgba(
+            "axis-label", (rgba.red, rgba.green, rgba.blue, 0.65)
+        )
 
         y_off = self.y_axis_width if self.y_axis else 0
         pad = self.padding

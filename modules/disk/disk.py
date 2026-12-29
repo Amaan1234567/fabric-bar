@@ -194,7 +194,7 @@ class DiskWidget(Box):
         pct = (usage.used / usage.total) * 100
 
         # color = "#A3DC9A" if pct < 70 else "#FCF67E" if pct < 90 else "#FF5454"
-        pct_str = f'<span>{pct:.1f}%</span>'
+        pct_str = f"<span>{pct:.1f}%</span>"
         return [
             truncate(mount, show_end=True, max_len=20),
             f"{used_gb:.1f}/{total_gb:.1f} GB",

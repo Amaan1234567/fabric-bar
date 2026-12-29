@@ -156,9 +156,7 @@ class Cpu(Box):
             #     if freq_val < 3.5
             #     else "#FF5454"
             # )
-            lines.append(
-                f'Freq: <span >{freq_val:.2f} GHz</span>'
-            )
+            lines.append(f"Freq: <span >{freq_val:.2f} GHz</span>")
 
         # Core usage line
         if per_core_usage:
@@ -180,9 +178,7 @@ class Cpu(Box):
             #     if temp_val <= 75
             #     else "#FF5454"
             # )
-            lines.append(
-                f'Temp: <span >{temp_val:.1f}\u00b0C</span>'
-            )
+            lines.append(f"Temp: <span >{temp_val:.1f}\u00b0C</span>")
 
         # Fan speed line (omitted gracefully on fanless/unsupported systems)
         if cpu_fan_speed and getattr(cpu_fan_speed, "current", None) is not None:
