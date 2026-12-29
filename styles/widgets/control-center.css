@@ -31,6 +31,19 @@
   border-color: var(--primary);
 }
 
+#wallpaper-icon {
+  color: var(--background);
+  font-size: 24px;
+  font-weight: 900;
+}
+
+#wallpaper-change-button {
+  padding-left: 20px;
+  padding-right: 20px;
+  border-radius: 10px;
+  background-color: var(--primary);
+}
+
 .wifi-on {
   background-color: var(--primary);
   color: var(--background);

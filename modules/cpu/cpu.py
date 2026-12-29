@@ -3,13 +3,14 @@
 import typing
 from collections import deque
 
+from fabric.utils import get_relative_path
 from fabric.widgets.box import Box
 from fabric.widgets.eventbox import EventBox
-from fabric.widgets.label import Label
 from fabric.widgets.overlay import Overlay
 from gi.repository import GLib  # type: ignore
 
 from custom_widgets.animated_cirular_scale import AnimatedCircularScale
+from custom_widgets.tinted_svg import TintedSvg
 from modules.cpu.cpu_popup import CpuPopup
 from services.system_service import SystemService
 from utils.popup_manager import popup_manager
@@ -26,8 +27,8 @@ class Cpu(Box):
         self.service = SystemService()
 
         # ── icon + circular progress (unchanged layout) ─────────────
-        self.icon = Label(
-            label="",
+        self.icon = TintedSvg(
+            svg_file=get_relative_path("../../assets/cpu.svg"),
             name="cpu-label",
             size=20,
             h_align="center",
