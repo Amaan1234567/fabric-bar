@@ -1,0 +1,21 @@
+/**
+ * @name SystemColor
+ * @author Saltssaumure
+ * @description Recolour based on your system colour.
+ * @version 1.2
+ */
+
+@import url("https://minidiscordthemes.github.io/SystemColor/sys.min.css");
+
+:root {
+    --systemcolor-base: {{colors.primary.default.hex}};
+    --systemcolor-bg-blur: 6px;
+}
+
+.theme-dark {
+    --systemcolor-bg-image: linear-gradient(to right, var(--primary-700), var(--primary-800));
+}
+
+.theme-light {
+    --systemcolor-bg-image: linear-gradient(to right, var(--primary-200), var(--primary-100));
+}
