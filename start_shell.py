@@ -16,7 +16,8 @@ from utils.application_data_holder import Data
 from widgets.brightness_osd import BrightnessOSD  # This now uses the new Service
 from widgets.clipboard_history import ClipboardHistory
 from widgets.corners import ScreenCorners
-from widgets.theme_selector import ThemeSelector
+
+# from widgets.theme_selector import ThemeSelector
 from widgets.top_bar import TopBar
 from widgets.volume_osd import VolumeOSD
 from widgets.wallpaper_selector import WallpaperSelector
@@ -54,7 +55,7 @@ def main(monitor_id=0):
     brightness_osd = BrightnessOSD(monitor_id=primary_monitor)
 
     wallpaper_selector = WallpaperSelector()
-    theme_selector = ThemeSelector()
+    # theme_selector = ThemeSelector()
 
     clipboard_history = ClipboardHistory()
 
@@ -67,7 +68,7 @@ def main(monitor_id=0):
             volume_osd,
             brightness_osd,
             wallpaper_selector,
-            theme_selector,
+            # theme_selector,
             alttab,
         ],
     )
@@ -76,9 +77,9 @@ def main(monitor_id=0):
     def toggle_wallpaper_selector():
         wallpaper_selector.toggle_window()
 
-    @Application.action()
-    def toggle_theme_selector():
-        theme_selector.toggle_window()
+    # @Application.action()
+    # def toggle_theme_selector():
+    #     theme_selector.toggle_window()
 
     @Application.action()
     def toggle_clipboard_history_window():
