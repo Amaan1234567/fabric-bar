@@ -1,4 +1,3 @@
-
 <div align="center">
 
 # fabric-bar
@@ -23,99 +22,97 @@ https://github.com/user-attachments/assets/0a049fb6-e79b-4c61-9571-09b95cb1c7d2
 - Media player controls via `playerctl`
 - Audio visualizer powered by `cava`
 - Bluetooth & network management widgets
-- Dynamic color theming with `wallust`
-- Smooth GTK3 revealer animations via a custom C extension
-
-## Prerequisites
-
-| Dependency | Purpose |
-|---|---|
-| Python 3.11+ | Runtime |
-| GTK3, Cairo, GTK Layer Shell | UI rendering |
-| GObject Introspection | Python ↔ GTK bindings |
-| Cava | Audio visualizer input |
-| Playerctl | Media metadata & controls |
-| Wallust | Dynamic color generation |
-| DDCUtil | External monitor brightness |
-| Blueman | Bluetooth management |
+- Dynamic color theming with `matugen`
+- Smooth GTK3 revealer animations
 
 ## Installation
 
+Tested packaging target: **Fedora 44 (x86_64)**.
+
 > **Other distros?** See the [Fabric installation guide](https://wiki.ffpy.org/getting-started/installation-guide/).
 
-### 1. System dependencies (Fedora)
+### 1. System dependencies
+
+The [`amaan/rice`](https://copr.fedorainfracloud.org/coprs/amaan/rice/) COPR provides `fabric-bar-deps`, which pulls in Hyprland, Matugen, Glace and everything else the bar needs from the system.
 
 ```bash
-sudo dnf copr enable lionheartp/Hyprland 
-sudo dnf install -y \
-  gtk3-devel cairo-devel gtk-layer-shell-devel glib2 \
-  gobject-introspection-devel python3-devel python-pip \
-  python3-gobject python3-cairo python3-loguru pkgconf \
-  cava NetworkManager-libnm-devel webp-pixbuf-loader \
-  blueman blueman-applet playerctl jetbrains-mono-fonts \
-  ddcutil hyprland hypridle hyprlock hyprpolkitagent\ xdg-desktop-portal-hyprland awww kitty grimshot rust cargo cliphist rofi zsh ImageMagick git stow cinnamon-desktop  
-git clone https://github.com/zsh-users/zsh-autosuggestions ${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-autosuggestions
-git clone https://github.com/zsh-users/zsh-syntax-highlighting.git>${ZSH_CUSTOM:-~/.oh-my-zsh/custom}/plugins/zsh-syntax-highlighting
-git clone --depth=1 https://github.com/romkatv/powerlevel10k.git "\${ZSH_CUSTOM:-\$HOME/.oh-my-zsh/custom}/themes/powerlevel10k"
-cargo install matugen
+sudo dnf copr enable amaan/rice
+sudo dnf install fabric-bar-deps uv jq --allowerasing
 ```
 
-Replace `tuned-ppd` with `power-profiles-daemon` (required for the power widget):
+`--allowerasing` lets `power-profiles-daemon` (needed by the power widget) replace `tuned-ppd`. Check what will be removed before confirming. This also enables the `lionheartp/Hyprland` COPR.
+
+### 2. Clone and link the dotfiles
+
+The launch scripts expect the repo at `~/fabric-bar`.
 
 ```bash
-sudo dnf remove tuned-ppd && sudo dnf install power-profiles-daemon
-```
-### 2. Put the dotfiles in their place
-
-```bash
+git clone https://github.com/Amaan1234567/fabric-bar.git ~/fabric-bar
+cd ~/fabric-bar
 stow -R basic_dotfiles
-```
-### Good to have optional for devs using ssh on git repos
-```bash
-systemctl --user enable ssh-agent.socket
 ```
 
 ### 3. Python environment
 
-```bash
-python -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-```
-### 4. Color theme
-
-Generate a `colors.css` from your wallpaper using [wallust](https://github.com/dexpota/wallust) or [matugen](https://github.com/InioX/matugen):
+[uv](https://docs.astral.sh/uv/) creates and manages `.venv` for you.
 
 ```bash
-wallust run /path/to/wallpaper.jpg
+uv sync --no-dev
 ```
 
-Or just grab the fallback to get started:
+### 4. Colors
+
+Start with the fallback theme:
 
 ```bash
-cp sample_colors.css colors.css
+cp styles/sample_colors.css styles/colors.css
 ```
+
+To generate colors from your wallpaper, configure [Matugen](https://github.com/InioX/matugen) to render `fabric-colors.css` to `~/fabric-bar/styles/colors.css` (see [mydotfiles](https://github.com/Amaan1234567/mydotfiles)).
 
 ## Usage
 
 ```bash
-python start_shell.py
+bash scripts/start.sh
+```
+
+To see errors in the terminal, run the main shell directly:
+
+```bash
+uv run --no-dev python start_shell.py
+```
+
+## Development
+
+```bash
+uv sync                        # includes dev tools
+uv run pre-commit install
+```
+
+Optional, if you use Git over SSH:
+
+```bash
+systemctl --user enable ssh-agent.socket
 ```
 
 ## Recommended setup
 
-This UI is designed to pair with **[mydotfiles](https://github.com/Amaan1234567/mydotfiles)**. Setting up the dotfiles first (or at least installing the shared dependencies listed there) will give you the smoothest experience.
+This UI is designed to pair with **[mydotfiles](https://github.com/Amaan1234567/mydotfiles)**. Setting up the dotfiles first will give you the smoothest experience.
 
 ## Project structure
 
 ```
 fabric-bar/
-├── start_shell.py          # Entry point
-├── custom_widgets/         # Custom GTK widgets & C revealer extension
-│   ├── hacktk.c
-│   └── libhacktk.so
-├── sample_colors.css       # Fallback color theme
-└── requirements.txt
+├── start_shell.py      # Entry point
+├── side_monitors.py    # Shell for additional monitors
+├── custom_widgets/     # Custom GTK widgets
+├── widgets/            # Bar and popup widgets
+├── services/           # Network, media, notification services
+├── scripts/            # Launch and wallpaper scripts
+├── styles/             # CSS and fallback colors
+├── basic_dotfiles/     # Configs linked with stow
+├── pyproject.toml      # Python dependencies
+└── uv.lock             # Locked versions
 ```
 
 ## Special Thanks
@@ -129,7 +126,7 @@ fabric-bar/
 ## Credits
 
 - [Fabric](https://github.com/Fabric-Development/fabric) — the Python GTK framework powering this bar
-- [wallust](https://github.com/dexpota/wallust) — dynamic color generation from wallpapers
+- [Matugen](https://github.com/InioX/matugen) — dynamic color generation from wallpapers
 - [mydotfiles](https://github.com/Amaan1234567/mydotfiles) — companion Hyprland configuration
 
 ---
