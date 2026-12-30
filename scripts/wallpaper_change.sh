@@ -1,6 +1,6 @@
 #!/bin/zsh
 export XDG_CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
-
+export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$HOME/go/bin:$PATH"
 # Set the wallpaper directory
 WALLPAPER_DIR="$HOME/Pictures/backgrounds"
 # Select a random wallpaper
