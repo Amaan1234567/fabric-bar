@@ -2,8 +2,6 @@
 
 # Path setup
 BASE_DIR="$HOME/fabric-bar"
-echo "$BASE_DIR/venv/bin/activate"
-source "$BASE_DIR/venv/bin/activate"
 cd "$BASE_DIR"
 export PATH=$HOME/.cargo/bin:$PATH
 # 1. Kill any existing instances to avoid conflicts
@@ -16,7 +14,7 @@ OTHER_MONITORS=$(hyprctl monitors -j | jq -r --argjson primary "${PRIMARY_MONITO
 echo "Other monitors detected: $OTHER_MONITORS"
 # 2. Launch Main Shell on the designated Primary Monitor
 echo "Launching main shell on Primary Monitor ID: ${PRIMARY_MONITOR_ID:-0}"
-setsid python3 start_shell.py --monitor-id "${PRIMARY_MONITOR_ID:-0}" > /dev/null 2>&1 &
+setsid uv run python start_shell.py --monitor-id "${PRIMARY_MONITOR_ID:-0}" > /dev/null 2>&1 &
 disown
 # 3. Launch Side Shells only if other monitors exist
 if [ -z "$OTHER_MONITORS" ]; then
@@ -25,7 +23,7 @@ else
     echo "Detected side monitors: $OTHER_MONITORS"
     for id in $OTHER_MONITORS; do
         echo "Launching side_monitors on Monitor ID: $id"
-        setsid python3 side_monitors.py --monitor-id "$id" > /dev/null 2>&1 &
+        setsid uv run python side_monitors.py --monitor-id "$id" > /dev/null 2>&1 &
     done
 fi
 
