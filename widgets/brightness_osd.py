@@ -43,6 +43,7 @@ class BrightnessOSD(Window):
         self.last_revealer_handler = None
         self.last_window_handler = None
         self._last_val = -1
+        self._reveal_requested = False
 
         self.service = BrightnessService()
         self.icon = Label(name="brightness-osd-icon", label="󰃠")
@@ -111,6 +112,7 @@ class BrightnessOSD(Window):
 
     def _hide_revealer_timeout(self):
         self.last_revealer_handler = None
+        self._reveal_requested = False
         self.revealer.set_reveal_child(False)
         return False
 
@@ -131,4 +133,7 @@ class BrightnessOSD(Window):
         self.is_closing = False
         if not self.get_visible():
             self.show_all()
-        self.revealer.set_reveal_child(True)
+        # Only start the open animation once; repeat calls would restart it.
+        if not self._reveal_requested:
+            self._reveal_requested = True
+            self.revealer.set_reveal_child(True)
