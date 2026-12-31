@@ -28,3 +28,6 @@
   color: var(--on-background);
   font-size: 18px;
 }
+#wallpaper-carousel {
+  color: var(--primary);
+}
