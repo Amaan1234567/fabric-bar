@@ -177,9 +177,7 @@ class ClipboardHistory(Window):
     def _apply_filter(self):
         query = self.search_box.get_text().strip()
         if query:
-            choices = {
-                line: line.partition("\t")[2] for line in self._lines
-            }
+            choices = {line: line.partition("\t")[2] for line in self._lines}
             found = extract(query, choices, limit=50)
             matched = {match[2] for match in found if match[1] > 0}
             self._matches = [line for line in self._lines if line in matched]

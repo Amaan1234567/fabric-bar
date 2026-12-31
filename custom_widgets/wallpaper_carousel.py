@@ -130,7 +130,9 @@ class WallpaperCarousel(Gtk.DrawingArea):
         now = clock.get_frame_time()
         self._start_us = self._start_us or now
         t = min(1.0, (now - self._start_us) / (ANIM_MS * 1000))
-        self._pos = self._from + (self._target - self._from) * _cubic_bezier_1d(t, *BEZIER)
+        self._pos = self._from + (self._target - self._from) * _cubic_bezier_1d(
+            t, *BEZIER
+        )
         done = t >= 1.0
 
         if self._intro < 1.0:
@@ -239,7 +241,9 @@ class WallpaperCarousel(Gtk.DrawingArea):
                 cr.set_line_width(4)
                 for i in (1, 2, 3):
                     o = 4 * i - 2
-                    _rounded_rect_path(cr, x - o, y - o + 4, w + 2 * o, h + 2 * o, 14 + o)
+                    _rounded_rect_path(
+                        cr, x - o, y - o + 4, w + 2 * o, h + 2 * o, 14 + o
+                    )
                     cr.set_source_rgba(0, 0, 0, 0.22 / i * focus * self._intro)
                     cr.stroke()
 

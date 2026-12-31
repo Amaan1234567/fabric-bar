@@ -151,9 +151,7 @@ class WallpaperSelector(Window):
                     logger.debug(f"wallpaper_cache_progress: {progress}")
 
         names = sorted(
-            name
-            for name in os.listdir(self.cache_folder)
-            if ".gif" not in name.lower()
+            name for name in os.listdir(self.cache_folder) if ".gif" not in name.lower()
         )
         GLib.idle_add(self._show_names, names)
 
