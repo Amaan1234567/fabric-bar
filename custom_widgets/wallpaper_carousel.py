@@ -9,7 +9,7 @@ from custom_widgets.animated_revealer import _cubic_bezier_1d, _rounded_rect_pat
 
 ANIM_MS = 420
 SURFACE_LIMIT = 16  # drawable copies kept in memory
-MOVE_COOLDOWN_MS = 160  # minimum gap between two moves
+MOVE_COOLDOWN_MS = 50  # minimum gap between two moves
 BEZIER = (0.22, 1.0, 0.36, 1.0)
 PARALLAX_ZOOM = 1.12
 
