@@ -27,11 +27,13 @@ def _at(table, a: float) -> float:
 
 
 class WallpaperCarousel(Gtk.DrawingArea):
-    def __init__(self, on_activate):
+    def __init__(self, on_activate, on_select=lambda name: None):
         super().__init__()
         self.set_name("wallpaper-carousel")
         self._on_activate = on_activate
+        self._on_select = on_select
         self._names: list[str] = []
+        self._status = "Loading wallpapers…"  # shown while there are no cards
         self._pixbufs: dict = {}
         self._surfaces: dict = {}  # name -> (pixbuf, surface), recently drawn only
         self._hits: list = []  # front-most last
@@ -72,6 +74,11 @@ class WallpaperCarousel(Gtk.DrawingArea):
         self._pos = float(index)
         self._target = index
         self.queue_draw()
+        self._notify()
+
+    def set_status(self, text: str):
+        self._status = text
+        self.queue_draw()
 
     def set_pixbuf(self, name: str, pixbuf):
         if name in self._pixbufs:
@@ -96,6 +103,13 @@ class WallpaperCarousel(Gtk.DrawingArea):
             return None
         return self._names[self._target % len(self._names)]
 
+    def card_rect(self):
+        """(x, y, w, h) of the selected card as last drawn, or None."""
+        for x, y, w, h, step, _name in self._hits:
+            if step == 0:
+                return (x, y, w, h)
+        return None
+
     # ── animation ──
     def move(self, step: int):
         if len(self._names) < 2:
@@ -108,6 +122,11 @@ class WallpaperCarousel(Gtk.DrawingArea):
         self._target += step
         self._start_us = 0
         self._run()
+        self._notify()
+
+    def _notify(self):
+        if self._names:
+            self._on_select(self.selected())
 
     def replay(self):
         """Spread the cards out and lift the centre one."""
@@ -116,6 +135,7 @@ class WallpaperCarousel(Gtk.DrawingArea):
         self._from = self._pos
         self._start_us = 0
         self._run()
+        self._notify()
 
     def stop(self):
         if self._tick_id is not None:
@@ -181,8 +201,9 @@ class WallpaperCarousel(Gtk.DrawingArea):
         if n == 0:
             cr.set_source_rgb(0.8, 0.8, 0.8)
             cr.set_font_size(18)
-            cr.move_to(width / 2 - 110, height / 2)
-            cr.show_text("No wallpapers found...")
+            text_width = cr.text_extents(self._status)[2]
+            cr.move_to((width - text_width) / 2, height / 2)
+            cr.show_text(self._status)
             return True
 
         unit = width / DESIGN_WIDTH

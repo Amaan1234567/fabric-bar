@@ -3,49 +3,54 @@ apply different wallpapers for their desktop background.
 """
 
 import os
+from concurrent.futures import Future, ThreadPoolExecutor
 from threading import Thread
 
+import gi
 from fabric.utils.helpers import cooldown, exec_shell_command_async, monitor_file
 from fabric.widgets.box import Box
 from fabric.widgets.wayland import WaylandWindow as Window
 from gi.repository import Gdk, GdkPixbuf, GLib  # type: ignore
 from loguru import logger
 from PIL import Image
-from screeninfo import get_monitors
 
 from custom_widgets.animated_revealer import AnimatedRevealerBox
-from custom_widgets.wallpaper_carousel import WallpaperCarousel
+from custom_widgets.wallpaper_carousel import PARALLAX_ZOOM, WallpaperCarousel
+from custom_widgets.wallpaper_expand import CardExpand, load_cover
 from services.background_op_service import BackgroundOpService
 
-scale_map = {
-    1920: 1280,
-    2560: 1080,
-    3840: 2560,
-}
+gi.require_version("GtkLayerShell", "0.1")
+from gi.repository import GtkLayerShell  # type: ignore
+
+HEIGHT_FRACTION = 0.8  # share of the screen height the selector takes
 
 
 class WallpaperSelector(Window):
     """Wallpaper selector widget."""
 
     def __init__(self, **kwargs):
-        monitor = get_monitors()[0]
-        self.screen_width = monitor.width
-        self.screen_height = monitor.height
-        base_width = scale_map.get(self.screen_width, self.screen_width)
-        self.preview_target_width = int(base_width * 0.2)
-        self.preview_target_height = int(base_width * (9 / 16))
+        # GTK's logical size, so display scaling is taken into account
+        monitor = Gdk.Display.get_default().get_monitor(0)
+        geometry = monitor.get_geometry()
+        self.screen_width = geometry.width
+        self.screen_height = geometry.height
+        self.pixel_width = geometry.width * monitor.get_scale_factor()
+        self.preview_target_height = int(self.screen_height * HEIGHT_FRACTION)
+        self.preview_target_width = int(self.preview_target_height * 0.4)
 
         super().__init__(
             name="wallpaper-selector-window",
             title="wallpaper-selector",
             layer="top",
             anchor="",
-            exclusivity="auto",
+            exclusivity="none",
             keyboard_mode="on-demand",
             visible=False,
             type="top-level",
             **kwargs,
         )
+        # centre on the whole output so the card position can be computed
+        GtkLayerShell.set_exclusive_zone(self, -1)
 
         self.content = Box(
             name="main-wallpaper-container",
@@ -53,7 +58,7 @@ class WallpaperSelector(Window):
             v_expand=True,
         )
         self.content.set_size_request(
-            self.preview_target_width * 5 + 130, self.preview_target_height + 55
+            self.screen_width, self.preview_target_height - 32  # top margin
         )
 
         home = os.environ.get("HOME", "")
@@ -63,10 +68,13 @@ class WallpaperSelector(Window):
         os.makedirs(self.cache_folder, exist_ok=True)
 
         self._pixbuf_cache: dict[str, GdkPixbuf.Pixbuf] = {}
-        self._pending_apply: str | None = None
-        self._loaded = False
+        self._expanding = False
+        self._full: dict[str, Future] = {}  # full-size images, newest last
+        self._loader = ThreadPoolExecutor(max_workers=1)
 
-        self.carousel = WallpaperCarousel(on_activate=self._on_wallpaper_chosen)
+        self.carousel = WallpaperCarousel(
+            on_activate=self._on_wallpaper_chosen, on_select=self._preload
+        )
         for side in ("top", "bottom", "start", "end"):
             getattr(self.carousel, f"set_margin_{side}")(20)
         self.carousel.show()
@@ -77,13 +85,11 @@ class WallpaperSelector(Window):
             self.wallpaper_folder,
             self._process_wallpaper_handler,
             flags="watch-moves",
-            initial_call=False,  # load on first open, not at shell startup
+            initial_call=False,
         )
 
         # transparent room around the popup so the bounce is not clipped
         self.content.set_margin_top(32)
-        self.content.set_margin_start(24)
-        self.content.set_margin_end(24)
 
         self.revealer = AnimatedRevealerBox(
             name="wallpaper-selector-revealer",
@@ -113,9 +119,10 @@ class WallpaperSelector(Window):
         )
         self.children = [self.revealer]
         self.is_hidden = True
+        self._process_wallpaper_handler()  # build the cache at shell startup
 
     @cooldown(1)
-    def _process_wallpaper_handler(self):
+    def _process_wallpaper_handler(self, *_):
         Thread(target=self._process_new_wallpapers, daemon=True).start()
 
     def _process_new_wallpapers(self):
@@ -142,7 +149,14 @@ class WallpaperSelector(Window):
             else:
                 total_work = len(unprocessed_wallpapers)
                 for i, wallpaper in enumerate(unprocessed_wallpapers):
-                    self._process_wallpaper(wallpaper)
+                    GLib.idle_add(
+                        self.carousel.set_status,
+                        f"Building wallpaper cache… {i + 1} of {total_work}",
+                    )
+                    try:
+                        self._process_wallpaper(wallpaper)
+                    except Exception as exc:
+                        logger.warning(f"failed to cache {wallpaper}: {exc}")
                     progress = ((i + 1) / total_work) * 100
                     GLib.idle_add(background_op.set_progress, progress)
                     GLib.idle_add(
@@ -178,7 +192,7 @@ class WallpaperSelector(Window):
         src_path = os.path.join(self.wallpaper_folder, wallpaper)
         dst_path = os.path.join(self.cache_folder, wallpaper)
 
-        target_w = scale_map.get(self.screen_width, self.screen_width)
+        target_w = self.pixel_width
         target_h = int(target_w * (9 / 16))
 
         with Image.open(src_path) as img:
@@ -191,6 +205,7 @@ class WallpaperSelector(Window):
             cropped_image.save(dst_path)
 
     def _show_names(self, names: list[str]):
+        self.carousel.set_status("No wallpapers found")
         self.carousel.set_items({n: self._pixbuf_cache.get(n) for n in names})
         return GLib.SOURCE_REMOVE  # type: ignore
 
@@ -211,33 +226,91 @@ class WallpaperSelector(Window):
             return False
         return True
 
+    def _preload(self, name: str) -> Future | None:
+        """Start decoding the full image before it is chosen."""
+        if self.is_hidden or self.get_window() is None:
+            return None
+        future = self._full.pop(name, None)
+        if future is None:
+            monitor = self.get_display().get_monitor_at_window(self.get_window())
+            geometry = monitor.get_geometry()
+            for old in self._full.values():
+                old.cancel()  # only affects loads that have not started
+            self._full = {k: f for k, f in self._full.items() if not f.cancelled()}
+            future = self._loader.submit(
+                load_cover,
+                os.path.join(self.wallpaper_folder, name),
+                geometry.width,
+                geometry.height,
+            )
+        self._full[name] = future
+        while len(self._full) > 3:
+            del self._full[next(iter(self._full))]
+        return future
+
     def _on_wallpaper_chosen(self, name: str):
         if self.is_hidden:
             return
-        self._pending_apply = name
-        self.toggle_window()
-
-    def _apply_pending(self):
-        if self._pending_apply is None:
+        path = os.path.join(self.wallpaper_folder, name)
+        card = self.carousel.card_rect()
+        origin = self.carousel.translate_coordinates(self, 0, 0)
+        if card is None or origin is None:
+            self.toggle_window()
+            self._apply(path)
             return
-        path = os.path.join(self.wallpaper_folder, self._pending_apply)
-        logger.info(f"changing wallpaper: {self._pending_apply}")
-        self._pending_apply = None
+
+        x, y, w, h = card
+        card = (x + origin[0], y + origin[1], w, h)
+        size = (self.get_allocated_width(), self.get_allocated_height())
+        future = self._preload(name)
+
+        self.is_hidden = True  # ignore further input
+        self._expanding = True
+        self.carousel.stop()
+
+        future.add_done_callback(
+            lambda f: GLib.idle_add(self._expand, path, f, card, size)
+        )
+
+    def _expand(self, path, future, card, size):
+        try:
+            pixbuf = future.result()
+        except Exception as exc:
+            logger.warning(f"failed to load {path}: {exc}")
+            self._finish_close()
+            self._apply(path)
+        else:
+            CardExpand(
+                pixbuf,
+                card,
+                size,
+                PARALLAX_ZOOM,
+                on_shown=self._finish_close,
+                on_full=lambda: self._apply(path),
+            )
+        return GLib.SOURCE_REMOVE
+
+    def _finish_close(self):
+        self._expanding = False
+        self._full.clear()  # free the decoded images
+        self.hide()
+
+    def _apply(self, path: str):
+        logger.info(f"changing wallpaper: {path}")
         exec_shell_command_async(f"bash -c 'scripts/switch_wallpaper.sh \"{path}\"'")
 
     def toggle_window(self):
         """Toggle visibility. The compositor animates the whole window."""
+        if self._expanding:
+            return
         if self.is_hidden:
             self.is_hidden = False
             self.revealer.reveal_immediate()
             self.show()
             self.carousel.replay()
             self.carousel.grab_focus()
-            if not self._loaded:
-                self._loaded = True
-                self._process_wallpaper_handler()
         else:
             self.is_hidden = True
             self.carousel.stop()
+            self._full.clear()
             self.hide()
-            self._apply_pending()
