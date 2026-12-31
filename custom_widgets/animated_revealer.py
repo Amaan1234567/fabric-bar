@@ -6,6 +6,7 @@ import math
 from collections.abc import Callable
 from typing import Any, ClassVar
 
+import cairo
 from fabric.widgets.box import Box
 from gi.repository import GObject, Gtk  # type: ignore
 
@@ -48,6 +49,17 @@ def _cubic_bezier_1d(t: float, p1x: float, p1y: float, p2x: float, p2y: float) -
 
     inv = 1.0 - u
     return 3.0 * inv * inv * u * p1y + 3.0 * inv * u * u * p2y + u * u * u
+
+
+def _spring(t: float, damping: float) -> float:
+    """Damped spring from 0 to 1, settled by t = 1. Lower damping bounces more."""
+    if t >= 1.0:
+        return 1.0
+    z = _clamp(damping, 0.05, 0.99)
+    w = 6.9 / z  # envelope decays to about 0.1% by t = 1
+    wd = w * math.sqrt(1.0 - z * z)
+    decay = math.exp(-z * w * t)
+    return 1.0 - decay * (math.cos(wd * t) + z * w / wd * math.sin(wd * t))
 
 
 def _rounded_rect_path(cr, x: float, y: float, w: float, h: float, r: float) -> None:
@@ -121,6 +133,7 @@ class AnimatedRevealerBox(Box):
         self._duration_us: int = 0
         self._animating: bool = False
         self._closing: bool = False
+        self._snapshot: cairo.Surface | None = None
 
         self.revealed: bool = bool(child_revealed)
         self.progress: float = 1.0 if self.revealed else 0.0
@@ -209,6 +222,7 @@ class AnimatedRevealerBox(Box):
             return
 
         self._stop_tick()
+        self._snapshot = None
         self._animating = True
         self._closing = False
         self.revealed = True
@@ -235,9 +249,11 @@ class AnimatedRevealerBox(Box):
             return
 
         self._stop_tick()
-        self._animating = True
+        self._snapshot = None
         self._closing = True
         self.revealed = False
+        self._close_scale_from = float(self.scale)
+        self._animating = True
 
         duration_ms = max(1, int(self.close_cfg.get("duration_ms", 220)))
         self._duration_us = duration_ms * 1000
@@ -300,17 +316,20 @@ class AnimatedRevealerBox(Box):
 
             cfg = self.close_cfg if self._closing else self.open_cfg
             p1x, p1y, p2x, p2y = cfg.get("bezier", (0.25, 0.1, 0.25, 1.0))
-            eased = _cubic_bezier_1d(raw_t, p1x, p1y, p2x, p2y)
-
-            if self._closing:
-                val = _clamp(1.0 - eased, 0.0, 1.0)
-                self._apply_progress(val, is_open=False)
+            spring = None if self._closing else cfg.get("spring")
+            if spring:
+                eased = _spring(raw_t, float(spring))
             else:
-                val = _clamp(eased, 0.0, 1.0)
-                self._apply_progress(val, is_open=True)
+                eased = _cubic_bezier_1d(raw_t, p1x, p1y, p2x, p2y)
+
+            val = 1.0 - eased if self._closing else eased
+            if not (spring or cfg.get("overshoot")):
+                val = _clamp(val, 0.0, 1.0)
+            self._apply_progress(val, is_open=not self._closing)
 
             if raw_t >= 1.0:
                 self._tick_id = None
+                self._snapshot = None
                 self._animating = False
                 finished_revealed = not self._closing
                 self._closing = False
@@ -371,13 +390,14 @@ class AnimatedRevealerBox(Box):
             self.scale = s_from + (1.0 - s_from) * p
             self.alpha = p if self.open_cfg.get("fade", True) else 1.0
         else:
-            s_start = (
-                self.scale
-                if self._animating
-                else float(self.close_cfg.get("scale_from", 1.0))
+            s_start = getattr(
+                self,
+                "_close_scale_from",
+                float(self.close_cfg.get("scale_from", 1.0)),
             )
             s_end = float(self.close_cfg.get("scale_to", 0.96))
-            self.scale = s_start + (s_end - s_start) * (1.0 - p)
+            # rem goes 0.0 -> 1.0 as close progresses
+            self.scale = s_start + (s_end - s_start) * rem
             self.alpha = p if self.close_cfg.get("fade", True) else 1.0
 
         self._update_slide_offsets(rem, is_open=is_open)
@@ -416,41 +436,77 @@ class AnimatedRevealerBox(Box):
 
         cfg = self.close_cfg if self._closing else self.open_cfg
         radius = float(cfg.get("corner_radius", 10.0))
-        vis_h = (
-            h * _clamp(self.progress, 0.0, 1.0)
-            if self.open_cfg.get("collapse_height", True)
-            else h
+        collapse_h = bool(self.open_cfg.get("collapse_height", True))
+        progress = _clamp(self.progress, 0.0, 1.0)
+        vis_h = h * progress if collapse_h else h
+
+        scale = float(self.scale)
+        slide_x = float(self.slide_x)
+        slide_y = float(self.slide_y)
+        fade = bool(cfg.get("fade", True))
+        alpha = _clamp(self.alpha, 0.0, 1.0) if fade else 1.0
+
+        needs_transform = (
+            abs(scale - 1.0) > 1e-4 or abs(slide_x) > 0.25 or abs(slide_y) > 0.25
+        )
+        needs_collapse = collapse_h and progress < 0.999
+        needs_clip = bool(cfg.get("clip_rounded", True)) and (
+            self._animating or needs_collapse or radius > 0.0
         )
 
+        # Fast path when settled and opaque: avoid extra group/clip/matrix overhead
+        if not needs_transform and not needs_clip and (not fade or alpha >= 0.999):
+            self.propagate_draw(self._child, cr)
+            return True
+
         cr.save()
-        if cfg.get("clip_rounded", True):
+
+        if needs_clip:
             _rounded_rect_path(cr, 0.0, 0.0, w, max(1.0, vis_h), radius)
             cr.clip()
 
-        # Origin anchor for scale transform
-        cx = w * 0.5
-        cy = vis_h * 0.5
-        if "left" in self.origin:
-            cx = 0.0
-        elif "right" in self.origin:
-            cx = w
-        if "top" in self.origin:
-            cy = 0.0
-        elif "bottom" in self.origin:
-            cy = vis_h
+        if needs_transform:
+            cx = w * 0.5
+            cy = vis_h * 0.5
+            if "left" in self.origin:
+                cx = 0.0
+            elif "right" in self.origin:
+                cx = w
+            if "top" in self.origin:
+                cy = 0.0
+            elif "bottom" in self.origin:
+                cy = vis_h
 
-        cr.translate(cx + self.slide_x, cy + self.slide_y)
-        cr.scale(self.scale, self.scale)
-        cr.translate(-cx, -cy)
+            # Snap anchor math to whole/half pixels to reduce subpixel shimmer
+            tx = round((cx + slide_x) * 2.0) * 0.5
+            ty = round((cy + slide_y) * 2.0) * 0.5
+            cr.translate(tx, ty)
+            cr.scale(scale, scale)
+            cr.translate(-cx, -cy)
 
-        if cfg.get("fade", True):
-            cr.push_group()
+        if self._animating and cfg.get("snapshot", False):
+            # Render the child once, then only transform that image each frame
+            child_alloc = self._child.get_allocation()
+            if self._snapshot is None:
+                self._snapshot = cr.get_target().create_similar(
+                    cairo.CONTENT_COLOR_ALPHA,
+                    child_alloc.width,
+                    child_alloc.height,
+                )
+                self._child.draw(cairo.Context(self._snapshot))  # type: ignore
+            cr.set_source_surface(
+                self._snapshot, child_alloc.x - alloc.x, child_alloc.y - alloc.y
+            )
+            cr.paint_with_alpha(alpha)
+        else:
+            if fade:
+                cr.push_group()
 
-        self.propagate_draw(self._child, cr)
+            self.propagate_draw(self._child, cr)
 
-        if cfg.get("fade", True):
-            cr.pop_group_to_source()
-            cr.paint_with_alpha(_clamp(self.alpha, 0.0, 1.0))
+            if fade:
+                cr.pop_group_to_source()
+                cr.paint_with_alpha(alpha)
 
         cr.restore()
         return True
