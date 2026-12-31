@@ -8,6 +8,7 @@ from gi.repository import Gdk, GLib, Gtk  # type: ignore
 from custom_widgets.animated_revealer import _cubic_bezier_1d, _rounded_rect_path
 
 ANIM_MS = 420
+SURFACE_LIMIT = 16  # drawable copies kept in memory
 MOVE_COOLDOWN_MS = 160  # minimum gap between two moves
 BEZIER = (0.22, 1.0, 0.36, 1.0)
 PARALLAX_ZOOM = 1.12
@@ -31,7 +32,8 @@ class WallpaperCarousel(Gtk.DrawingArea):
         self.set_name("wallpaper-carousel")
         self._on_activate = on_activate
         self._names: list[str] = []
-        self._surfaces: dict = {}  # name -> (pixbuf, surface)
+        self._pixbufs: dict = {}
+        self._surfaces: dict = {}  # name -> (pixbuf, surface), recently drawn only
         self._hits: list = []  # front-most last
         self._pos = 0.0
         self._from = 0.0
@@ -59,18 +61,35 @@ class WallpaperCarousel(Gtk.DrawingArea):
     def set_items(self, pixbufs: dict):
         selected = self.selected()
         self._names = list(pixbufs)
-        surfaces = {}
-        for name, pixbuf in pixbufs.items():
-            old = self._surfaces.get(name)
-            if old is None or old[0] is not pixbuf:
-                old = (pixbuf, Gdk.cairo_surface_create_from_pixbuf(pixbuf, 1, None))
-            surfaces[name] = old
-        self._surfaces = surfaces
+        self._pixbufs = dict(pixbufs)
+        self._surfaces = {
+            name: entry
+            for name, entry in self._surfaces.items()
+            if pixbufs.get(name) is entry[0]
+        }
         index = self._names.index(selected) if selected in self._names else 0
         self.stop()
         self._pos = float(index)
         self._target = index
         self.queue_draw()
+
+    def set_pixbuf(self, name: str, pixbuf):
+        if name in self._pixbufs:
+            self._pixbufs[name] = pixbuf
+            self.queue_draw()
+
+    def _surface(self, name: str):
+        """Create drawable copies only for cards that are actually shown."""
+        entry = self._surfaces.pop(name, None)
+        if entry is None:
+            pixbuf = self._pixbufs[name]
+            if pixbuf is None:  # not decoded yet
+                return None
+            entry = (pixbuf, Gdk.cairo_surface_create_from_pixbuf(pixbuf, 1, None))
+        self._surfaces[name] = entry  # most recently used goes last
+        while len(self._surfaces) > SURFACE_LIMIT:
+            del self._surfaces[next(iter(self._surfaces))]
+        return entry
 
     def selected(self) -> str | None:
         if not self._names:
@@ -196,7 +215,7 @@ class WallpaperCarousel(Gtk.DrawingArea):
             if alpha <= 0.0:
                 continue
             name = self._names[k % n]
-            pixbuf, surface = self._surfaces[name]
+            entry = self._surface(name)
             self._hits.append((x, y, w, h, k - self._target, name))
 
             # only paint the strip that the nearer card leaves visible
@@ -225,23 +244,28 @@ class WallpaperCarousel(Gtk.DrawingArea):
                     cr.stroke()
 
             _rounded_rect_path(cr, x, y, w, h, 14)
-            cr.save()
-            cr.clip_preserve()
-            pw, ph = pixbuf.get_width(), pixbuf.get_height()
-            scale = max(w / pw, h / ph) * PARALLAX_ZOOM
-            slack = (pw * scale - w) / 2
-            shift = max(-1.0, min(1.0, d / 2))
-            cr.save()
-            cr.translate(x - slack * (1 + shift), y - (ph * scale - h) / 2)
-            cr.scale(scale, scale)
-            cr.set_source_surface(surface, 0, 0)
-            # nearest-neighbour (FAST) looks blocky in motion, so stay bilinear
-            cr.get_source().set_filter(
-                cairo.FILTER_BILINEAR if moving else cairo.FILTER_GOOD
-            )
-            cr.paint_with_alpha(alpha)
-            cr.restore()  # undo the image transform
-            cr.restore()  # remove the rounded clip
+            if entry is None:  # placeholder until the thumbnail is ready
+                cr.set_source_rgba(0.15, 0.15, 0.15, alpha)
+                cr.fill_preserve()
+            else:
+                pixbuf, surface = entry
+                cr.save()
+                cr.clip_preserve()
+                pw, ph = pixbuf.get_width(), pixbuf.get_height()
+                scale = max(w / pw, h / ph) * PARALLAX_ZOOM
+                slack = (pw * scale - w) / 2
+                shift = max(-1.0, min(1.0, d / 2))
+                cr.save()
+                cr.translate(x - slack * (1 + shift), y - (ph * scale - h) / 2)
+                cr.scale(scale, scale)
+                cr.set_source_surface(surface, 0, 0)
+                # nearest-neighbour (FAST) looks blocky in motion, so stay bilinear
+                cr.get_source().set_filter(
+                    cairo.FILTER_BILINEAR if moving else cairo.FILTER_GOOD
+                )
+                cr.paint_with_alpha(alpha)
+                cr.restore()  # undo the image transform
+                cr.restore()  # remove the rounded clip
 
             # the path survives restore, so reuse it for dim and border
             dim = _at(DIM, a) * alpha

@@ -64,7 +64,7 @@ class WallpaperSelector(Window):
 
         self._pixbuf_cache: dict[str, GdkPixbuf.Pixbuf] = {}
         self._pending_apply: str | None = None
-        self._transition_seq = 0
+        self._loaded = False
 
         self.carousel = WallpaperCarousel(on_activate=self._on_wallpaper_chosen)
         for side in ("top", "bottom", "start", "end"):
@@ -77,7 +77,7 @@ class WallpaperSelector(Window):
             self.wallpaper_folder,
             self._process_wallpaper_handler,
             flags="watch-moves",
-            initial_call=True,
+            initial_call=False,  # load on first open, not at shell startup
         )
 
         # transparent room around the popup so the bounce is not clipped
@@ -90,10 +90,10 @@ class WallpaperSelector(Window):
             child=self.content,
             origin="bottom",
             open_config={
-                "spring": 0.5,  # damping ratio
+                "spring": 0.65,  # damping ratio
                 "duration_ms": 650,  # settle time
                 "corner_radius": 14.0,
-                "scale_from": 0.84,
+                "scale_from": 0.6,
                 "slide": True,
                 "slide_offset": 24.0,
                 "fade": False,
@@ -103,7 +103,7 @@ class WallpaperSelector(Window):
                 "duration_ms": 320,
                 "bezier": (0.36, 0.0, 0.66, -0.56),  # small swell, then shrink
                 "overshoot": True,
-                "scale_to": 0.84,
+                "scale_to": 0.6,
                 "slide": True,
                 "slide_offset": 24.0,
                 "corner_radius": 14.0,
@@ -150,27 +150,31 @@ class WallpaperSelector(Window):
                     )
                     logger.debug(f"wallpaper_cache_progress: {progress}")
 
-        cache_images = sorted(
+        names = sorted(
             name
             for name in os.listdir(self.cache_folder)
             if ".gif" not in name.lower()
         )
-        for name in cache_images:
-            if name not in self._pixbuf_cache:
-                path = os.path.join(self.cache_folder, name)
-                try:
-                    pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(
-                        path,
-                        self.preview_target_width * 2,
-                        self.preview_target_height,
-                        preserve_aspect_ratio=True,
-                    )
-                    self._pixbuf_cache[name] = pixbuf
-                except Exception as exc:
-                    logger.warning(f"failed to decode pixbuf for {name}: {exc}")
+        GLib.idle_add(self._show_names, names)
 
-        GLib.idle_add(self._sync_carousel)
-        return True
+        # decode outwards from the first card, wrapping round like the carousel
+        count = len(names)
+        for i in sorted(range(count), key=lambda i: min(i, count - i)):
+            name = names[i]
+            if name in self._pixbuf_cache:
+                continue
+            try:
+                pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(
+                    os.path.join(self.cache_folder, name),
+                    self.preview_target_width * 2,
+                    self.preview_target_height,
+                    preserve_aspect_ratio=True,
+                )
+            except Exception as exc:
+                logger.warning(f"failed to decode pixbuf for {name}: {exc}")
+                continue
+            self._pixbuf_cache[name] = pixbuf
+            GLib.idle_add(self.carousel.set_pixbuf, name, pixbuf)
 
     def _process_wallpaper(self, wallpaper: str):
         src_path = os.path.join(self.wallpaper_folder, wallpaper)
@@ -188,13 +192,8 @@ class WallpaperSelector(Window):
             cropped_image = scaled_wallpaper.crop((left, 0, right, target_h))
             cropped_image.save(dst_path)
 
-    def _sync_carousel(self):
-        names = sorted(
-            name
-            for name in os.listdir(self.cache_folder)
-            if ".gif" not in name.lower() and name in self._pixbuf_cache
-        )
-        self.carousel.set_items({name: self._pixbuf_cache[name] for name in names})
+    def _show_names(self, names: list[str]):
+        self.carousel.set_items({n: self._pixbuf_cache.get(n) for n in names})
         return GLib.SOURCE_REMOVE  # type: ignore
 
     def _handle_key_press(self, _, key: Gdk.EventKey):
@@ -229,24 +228,18 @@ class WallpaperSelector(Window):
         exec_shell_command_async(f"bash -c 'scripts/switch_wallpaper.sh \"{path}\"'")
 
     def toggle_window(self):
-        """Toggle window visibility."""
-        self._transition_seq += 1
-        seq = self._transition_seq
-
+        """Toggle visibility. The compositor animates the whole window."""
         if self.is_hidden:
             self.is_hidden = False
-            self._apply_pending()
+            self.revealer.reveal_immediate()
             self.show()
-            self.revealer.reveal()
             self.carousel.replay()
             self.carousel.grab_focus()
+            if not self._loaded:
+                self._loaded = True
+                self._process_wallpaper_handler()
         else:
             self.is_hidden = True
             self.carousel.stop()
-            self.revealer.hide_animated(on_complete=lambda: self._finish_hide(seq))
-
-    def _finish_hide(self, seq: int):
-        if seq != self._transition_seq or not self.is_hidden:
-            return
-        self.hide()
-        self._apply_pending()
+            self.hide()
+            self._apply_pending()
