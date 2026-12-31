@@ -212,7 +212,7 @@ styles/colors.css
 ./venv
 
 basic_dotfiles/.config/hypr/custom_config
-config.toml
+/config.toml
 basic_dotfiles/.config/hypr/colors.lua
 basic_dotfiles/.config/kitty/kitty-colors.conf
 basic_dotfiles/.config/rofi/drun_theme.rasi

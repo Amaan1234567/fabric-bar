@@ -1,0 +1,36 @@
+[config]
+caching=true
+
+[templates.fabric_colors]
+input_path = "~/.config/matugen/templates/fabric-colors.css"
+output_path = "~/fabric-bar/styles/colors.css"
+
+[templates.hyprland_lua]
+input_path = "~/.config/matugen/templates/hyprland-colors.lua"
+output_path = "~/.config/hypr/colors.lua"
+post_hook = "hyprctl reload"
+
+[templates.hyprlock]
+input_path = "~/.config/matugen/templates/hyprlock.conf"
+output_path = "~/.config/hypr/hyprlock.conf"
+
+[templates.gtk]
+input_path = "~/.config/matugen/templates/gtk-colors.css"
+output_path = "~/.config/gtk-3.0/colors.css"
+
+[templates.vencord]
+input_path = "~/.config/matugen/templates/vencord.theme.css"
+output_path = "~/.var/app/dev.vencord.Vesktop/config/vesktop/themes/SystemColor.theme.css"
+
+[templates.rofi_drun]
+input_path = "~/.config/matugen/templates/rofi-drun.rasi"
+output_path = "~/.config/rofi/drun_theme.rasi"
+
+[templates.kitty]
+input_path = "~/.config/matugen/templates/kitty-colors.conf"
+output_path = "~/.config/kitty/kitty-colors.conf"
+post_hook = "killall -SIGUSR1 kitty"
+
+[templates.rog]
+input_path = "~/.config/matugen/templates/rog-colors.conf"
+output_path = "~/rog_colors.txt"
