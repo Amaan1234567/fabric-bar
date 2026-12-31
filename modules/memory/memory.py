@@ -6,7 +6,7 @@ from fabric.utils import get_relative_path
 from fabric.widgets.box import Box
 from fabric.widgets.eventbox import EventBox
 from fabric.widgets.overlay import Overlay
-from gi.repository import GLib  # type: ignore
+from gi.repository import Gdk, GLib  # type: ignore
 
 from custom_widgets.animated_cirular_scale import AnimatedCircularScale
 from custom_widgets.tinted_svg import TintedSvg
@@ -52,6 +52,9 @@ class Memory(Box):
             overlays=self.icon,
             name="memory-overlay",
         )
+
+        # let pointer events pass through the icon to the event box
+        self.overlay.set_overlay_pass_through(self.icon, True)
 
         # ── event box for hover events ──────────────────────────
         self.content_event_box = EventBox()
@@ -99,7 +102,10 @@ class Memory(Box):
 
         return False
 
-    def _on_hover_leave(self, *_):
+    def _on_hover_leave(self, _, event):
+        # moving onto a child (the icon) is not leaving the widget
+        if event.detail == Gdk.NotifyType.INFERIOR:
+            return
         self._schedule_hide()
         if self._show_delay_id:
             GLib.source_remove(self._show_delay_id)
