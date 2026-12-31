@@ -7,16 +7,14 @@ from threading import Thread
 
 from fabric.utils.helpers import cooldown, exec_shell_command_async, monitor_file
 from fabric.widgets.box import Box
-from fabric.widgets.button import Button
-from fabric.widgets.eventbox import EventBox
-from fabric.widgets.label import Label
-from fabric.widgets.scrolledwindow import ScrolledWindow
 from fabric.widgets.wayland import WaylandWindow as Window
-from gi.repository import Gdk, GLib  # type: ignore
+from gi.repository import Gdk, GdkPixbuf, GLib  # type: ignore
 from loguru import logger
 from PIL import Image
 from screeninfo import get_monitors
 
+from custom_widgets.animated_revealer import AnimatedRevealerBox
+from custom_widgets.wallpaper_carousel import WallpaperCarousel
 from services.background_op_service import BackgroundOpService
 
 scale_map = {
@@ -26,41 +24,22 @@ scale_map = {
 }
 
 
-class WallpaperButton(Button):
-    """button widget for wallpapers."""
-
-    def __init__(self, wallpaper_folder, child, wallpaper_name, **kwargs):
-        super().__init__(
-            name="wallpaper-button",
-            child=child,
-            on_clicked=self._change_wallpaper,
-            **kwargs,
-        )
-
-        self.wallpaper_folder = wallpaper_folder
-        self.wallpaper_name = wallpaper_name
-
-    def _change_wallpaper(self):
-        logger.info(f"changing wallpaper: {self.wallpaper_name}")
-        exec_shell_command_async(
-            f"bash -c 'scripts/switch_wallpaper.sh \"{self.wallpaper_folder + self.wallpaper_name}\"'"
-        )
-
-
 class WallpaperSelector(Window):
-    """wallpaper selector widget."""
+    """Wallpaper selector widget."""
 
     def __init__(self, **kwargs):
         monitor = get_monitors()[0]
         self.screen_width = monitor.width
         self.screen_height = monitor.height
-        self.preview_target_width = int(scale_map[self.screen_width] * 0.2)
-        self.preview_target_height = int(scale_map[self.screen_width] * (9 / 16))
+        base_width = scale_map.get(self.screen_width, self.screen_width)
+        self.preview_target_width = int(base_width * 0.2)
+        self.preview_target_height = int(base_width * (9 / 16))
+
         super().__init__(
             name="wallpaper-selector-window",
             title="wallpaper-selector",
             layer="top",
-            anchor="center",
+            anchor="",
             exclusivity="auto",
             keyboard_mode="on-demand",
             visible=False,
@@ -68,7 +47,6 @@ class WallpaperSelector(Window):
             **kwargs,
         )
 
-        # To this (let CSS control min-width/height, or use set_size_request safely):
         self.content = Box(
             name="main-wallpaper-container",
             h_expand=True,
@@ -77,87 +55,79 @@ class WallpaperSelector(Window):
         self.content.set_size_request(
             self.preview_target_width * 5 + 130, self.preview_target_height + 55
         )
-        self.wallpaper_folder = f"{os.environ.get('HOME')}/Pictures/backgrounds/"
-        self.cache_folder = f"{os.environ.get('HOME')}/.cache/wallpapers_cache/"
+
+        home = os.environ.get("HOME", "")
+        self.wallpaper_folder = os.path.join(home, "Pictures", "backgrounds")
+        self.cache_folder = os.path.join(home, ".cache", "wallpapers_cache")
+        os.makedirs(self.wallpaper_folder, exist_ok=True)
         os.makedirs(self.cache_folder, exist_ok=True)
 
-        self.cache_available = len(os.listdir(self.cache_folder)) != 0
-        self.wallpapers = os.listdir(self.wallpaper_folder)
-        self.cache = os.listdir(self.cache_folder)
+        self._pixbuf_cache: dict[str, GdkPixbuf.Pixbuf] = {}
+        self._pending_apply: str | None = None
+        self._loaded = False
+
+        self.carousel = WallpaperCarousel(on_activate=self._on_wallpaper_chosen)
+        for side in ("top", "bottom", "start", "end"):
+            getattr(self.carousel, f"set_margin_{side}")(20)
+        self.carousel.show()
+        self.content.add(self.carousel)
+        self.connect("key-press-event", self._handle_key_press)
 
         self.wallpaper_folder_monitor = monitor_file(
             self.wallpaper_folder,
             self._process_wallpaper_handler,
             flags="watch-moves",
-            initial_call=True,
+            initial_call=False,  # load on first open, not at shell startup
         )
 
-        self.scrolling_container = ScrolledWindow(
-            name="wallpaper-scroll-container", h_expand=True
+        # transparent room around the popup so the bounce is not clipped
+        self.content.set_margin_top(32)
+        self.content.set_margin_start(24)
+        self.content.set_margin_end(24)
+
+        self.revealer = AnimatedRevealerBox(
+            name="wallpaper-selector-revealer",
+            child=self.content,
+            origin="bottom",
+            open_config={
+                "spring": 0.65,  # damping ratio
+                "duration_ms": 650,  # settle time
+                "corner_radius": 14.0,
+                "scale_from": 0.6,
+                "slide": True,
+                "slide_offset": 24.0,
+                "fade": False,
+                "collapse_height": False,
+            },
+            close_config={
+                "duration_ms": 320,
+                "bezier": (0.36, 0.0, 0.66, -0.56),  # small swell, then shrink
+                "overshoot": True,
+                "scale_to": 0.6,
+                "slide": True,
+                "slide_offset": 24.0,
+                "corner_radius": 14.0,
+                "fade": False,
+                "snapshot": True,
+            },
         )
-        self.scrolling_container.set_can_focus(False)
-
-        self.event_box = EventBox(child=self.scrolling_container, h_expand=True)
-        self.event_box.set_can_focus(False)
-        self.connect("key-press-event", self._handle_key_press)
-
-        self.buttons_box = Box(
-            name="wallpapers-container", orientation="h", spacing=20, h_expand=True
-        )
-
-        self._process_wallpaper_handler()
-
-        self.scrolling_container.children = [self.buttons_box]
-
-        self.content.add(self.event_box)
-        self.children = [self.content]
+        self.children = [self.revealer]
         self.is_hidden = True
 
     @cooldown(1)
     def _process_wallpaper_handler(self):
         Thread(target=self._process_new_wallpapers, daemon=True).start()
 
-    def _handle_key_press(self, _, key: Gdk.EventKey):
-        if key.keyval == Gdk.KEY_Escape:  # type: ignore
-            self.toggle_window()
-            return True
-        elif key.keyval == Gdk.KEY_Right:  # type: ignore
-            self._navigate_buttons(1)
-            return True
-        elif key.keyval == Gdk.KEY_Left:  # type: ignore
-            self._navigate_buttons(-1)
-            return True
-        return False
-
-    def _navigate_buttons(self, direction: int):
-        """Custom keyboard navigation for buttons box."""
-        buttons = self.buttons_box.children
-        if not buttons:
-            return
-
-        current_idx = -1
-        for i, btn in enumerate(buttons):
-            if btn.has_focus():
-                current_idx = i
-                break
-
-        if current_idx == -1:
-            target_idx = 0
-        else:
-            target_idx = max(0, min(len(buttons) - 1, current_idx + direction))
-
-        buttons[target_idx].grab_focus()
-
     def _process_new_wallpapers(self):
-        self.wallpapers = os.listdir(self.wallpaper_folder)
-        self.cache = os.listdir(self.cache_folder)
+        wallpapers = set(os.listdir(self.wallpaper_folder))
+        cache = set(os.listdir(self.cache_folder))
         logger.info("detected change in wallpaper folder, checking for new wallpapers")
 
-        unprocessed_wallpapers = [
-            wallpaper for wallpaper in self.wallpapers if wallpaper not in self.cache
-        ]
+        unprocessed_wallpapers = sorted(
+            name for name in wallpapers if name not in cache
+        )
 
-        if len(unprocessed_wallpapers) > 0:
+        if unprocessed_wallpapers:
             service = BackgroundOpService()
             background_op = service.set_background_op(
                 "wallpaper_cache_build", "building wallpaper cache", 0
@@ -173,104 +143,101 @@ class WallpaperSelector(Window):
                 total_work = len(unprocessed_wallpapers)
                 for i, wallpaper in enumerate(unprocessed_wallpapers):
                     self._process_wallpaper(wallpaper)
-                    GLib.idle_add(
-                        background_op.set_progress, ((i + 1) / total_work) * 100
-                    )
+                    progress = ((i + 1) / total_work) * 100
+                    GLib.idle_add(background_op.set_progress, progress)
                     GLib.idle_add(
                         background_op.set_display_text, f"processing {wallpaper}"
                     )
-                    logger.debug(
-                        f"wallpaper_cache_progress: {((i + 1) / total_work) * 100}"
-                    )
+                    logger.debug(f"wallpaper_cache_progress: {progress}")
 
-        self.cache_available = True
-        # Always trigger button creation on the main thread via GLib.idle_add
-        GLib.idle_add(self._create_buttons)
-        return True
+        names = sorted(
+            name for name in os.listdir(self.cache_folder) if ".gif" not in name.lower()
+        )
+        GLib.idle_add(self._show_names, names)
+
+        # decode outwards from the first card, wrapping round like the carousel
+        count = len(names)
+        for i in sorted(range(count), key=lambda i: min(i, count - i)):
+            name = names[i]
+            if name in self._pixbuf_cache:
+                continue
+            try:
+                pixbuf = GdkPixbuf.Pixbuf.new_from_file_at_scale(
+                    os.path.join(self.cache_folder, name),
+                    self.preview_target_width * 2,
+                    self.preview_target_height,
+                    preserve_aspect_ratio=True,
+                )
+            except Exception as exc:
+                logger.warning(f"failed to decode pixbuf for {name}: {exc}")
+                continue
+            self._pixbuf_cache[name] = pixbuf
+            GLib.idle_add(self.carousel.set_pixbuf, name, pixbuf)
 
     def _process_wallpaper(self, wallpaper: str):
-        scaled_wallpaper = Image.open(self.wallpaper_folder + wallpaper).resize(
-            (
-                scale_map[self.screen_width],
-                int(scale_map[self.screen_width] * (9 / 16)),
-            ),
-            Image.Resampling.LANCZOS,
-        )
-        left = scaled_wallpaper.size[0] // 2 - int(scaled_wallpaper.size[0] * 0.2)
-        right = scaled_wallpaper.size[0] // 2 + int(scaled_wallpaper.size[0] * 0.2)
-        bottom = scaled_wallpaper.size[1]
-        top = 0
-        cropped_image = scaled_wallpaper.crop((left, top, right, bottom))
-        cropped_image.save(self.cache_folder + wallpaper)
+        src_path = os.path.join(self.wallpaper_folder, wallpaper)
+        dst_path = os.path.join(self.cache_folder, wallpaper)
 
-    def _create_buttons(self):
-        """Runs strictly on the main thread when scheduled by GLib.idle_add."""
-        # Clear existing children safely
-        for child in list(self.buttons_box.children):
-            self.buttons_box.remove(child)
-            child.destroy()
+        target_w = scale_map.get(self.screen_width, self.screen_width)
+        target_h = int(target_w * (9 / 16))
 
-        images = sorted(
-            filter(lambda name: ".gif" not in name, os.listdir(self.cache_folder))
-        )
-
-        if not images:
-            temp_label = Label(
-                name="loading-label",
-                label="No wallpapers found...",
-                h_align="center",
-                v_align="center",
-                h_expand=True,
-                v_expand=True,
+        with Image.open(src_path) as img:
+            scaled_wallpaper = img.resize(
+                (target_w, target_h), Image.Resampling.LANCZOS
             )
-            self.buttons_box.add(temp_label)
+            left = scaled_wallpaper.size[0] // 2 - int(scaled_wallpaper.size[0] * 0.2)
+            right = scaled_wallpaper.size[0] // 2 + int(scaled_wallpaper.size[0] * 0.2)
+            cropped_image = scaled_wallpaper.crop((left, 0, right, target_h))
+            cropped_image.save(dst_path)
+
+    def _show_names(self, names: list[str]):
+        self.carousel.set_items({n: self._pixbuf_cache.get(n) for n in names})
+        return GLib.SOURCE_REMOVE  # type: ignore
+
+    def _handle_key_press(self, _, key: Gdk.EventKey):
+        if self.is_hidden:  # ignore keys while closing
+            return True
+        if key.keyval == Gdk.KEY_Escape:  # type: ignore
+            self.toggle_window()
+        elif key.keyval == Gdk.KEY_Right:  # type: ignore
+            self.carousel.move(1)
+        elif key.keyval == Gdk.KEY_Left:  # type: ignore
+            self.carousel.move(-1)
+        elif key.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter, Gdk.KEY_space):  # type: ignore
+            name = self.carousel.selected()
+            if name:
+                self._on_wallpaper_chosen(name)
+        else:
+            return False
+        return True
+
+    def _on_wallpaper_chosen(self, name: str):
+        if self.is_hidden:
             return
+        self._pending_apply = name
+        self.toggle_window()
 
-        for image_file_name in images:
-            image = Box(
-                name="wallpaper-thumnail",
-                h_expand=True,
-                v_expand=True,
-            )
-            image.set_style(
-                f"""border-radius: 12px;
-                padding:0px;
-                margin:0px;
-                background-image: url('file://{self.cache_folder + image_file_name}');""",
-                compile=False,
-            )
-            box = Box(
-                name="wallpaper-container",
-                orientation="v",
-                children=[image],
-                h_expand=True,
-                v_expand=True,
-                h_align="center",
-                v_align="center",
-            )
-            button = WallpaperButton(
-                wallpaper_folder=self.wallpaper_folder,
-                wallpaper_name=image_file_name,
-                child=box,
-            )
-            button.connect("clicked", lambda _: self.toggle_window())
-            self.buttons_box.add(button)
-
-        if not self.is_hidden and self.buttons_box.children:
-            self.buttons_box.children[0].grab_focus()
+    def _apply_pending(self):
+        if self._pending_apply is None:
+            return
+        path = os.path.join(self.wallpaper_folder, self._pending_apply)
+        logger.info(f"changing wallpaper: {self._pending_apply}")
+        self._pending_apply = None
+        exec_shell_command_async(f"bash -c 'scripts/switch_wallpaper.sh \"{path}\"'")
 
     def toggle_window(self):
-        """Function to toggle window."""
+        """Toggle visibility. The compositor animates the whole window."""
         if self.is_hidden:
+            self.is_hidden = False
+            self.revealer.reveal_immediate()
             self.show()
-            GLib.idle_add(self._activate_focus)
+            self.carousel.replay()
+            self.carousel.grab_focus()
+            if not self._loaded:
+                self._loaded = True
+                self._process_wallpaper_handler()
         else:
+            self.is_hidden = True
+            self.carousel.stop()
             self.hide()
-        self.is_hidden = not self.is_hidden
-
-    def _activate_focus(self):
-        for child in self.buttons_box.children:
-            if isinstance(child, WallpaperButton):
-                child.grab_focus()
-                break
-        return GLib.SOURCE_REMOVE  # type: ignore
+            self._apply_pending()

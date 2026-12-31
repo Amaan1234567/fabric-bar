@@ -55,11 +55,13 @@ end)
 -- ==========================================
 hl.on("hyprland.start", function()
     hl.exec_cmd("systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
-    hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE")
+    hl.exec_cmd(
+    "dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP HYPRLAND_INSTANCE_SIGNATURE")
     hl.exec_cmd("systemctl --user start hyprland-session.target")
     hl.exec_cmd("awww-daemon && sleep 2 && " .. home .. "/fabric-bar/scripts/wallpaper_change.sh")
     hl.exec_cmd("hypridle")
-    hl.exec_cmd(home .. "/fabric-bar/scripts/start.sh && sleep 2 && aplay " .. home .."/fabric-bar/assets/startup_sound.wav")
+    hl.exec_cmd(home ..
+    "/fabric-bar/scripts/start.sh && sleep 2 && aplay " .. home .. "/fabric-bar/assets/startup_sound.wav")
     hl.exec_cmd(home .. "/fabric-bar/scripts/wallpaper_loop.sh")
     hl.exec_cmd("wl-paste --watch cliphist store")
 end)
@@ -167,7 +169,8 @@ end)
 local layer_names = {
     "fabric-mpris-popup", "fabric-networks-popup", "fabric-notifications",
     "volume_osd", "wallpaper-selector", "control_center", "brightness_osd",
-    "logout_popup", "theme_selector", "fabric-audio-popup", "fabric-clock-popup", "fabric-alttab","fabric-background-op-popup"
+    "logout_popup", "theme_selector", "fabric-audio-popup", "fabric-clock-popup", "fabric-alttab",
+    "fabric-background-op-popup"
 }
 
 for _, value in ipairs(layer_names) do
@@ -175,7 +178,8 @@ for _, value in ipairs(layer_names) do
 end
 
 hl.layer_rule({ match = { namespace = "rofi" }, blur = true, animation = "popin 95%" })
-hl.layer_rule({ match = { namespace = "wallpaper-selector" }, dim_around = true })
+hl.layer_rule({ match = { namespace = "wallpaper-selector" }, dim_around = true ,animation = "popin 60%",})
+
 
 load_override("rules", function()
     hl.workspace_rule({ workspace = "w[tv1]", gaps_out = { top = 10, right = 12, bottom = 19, left = 12 }, gaps_in = 5 })

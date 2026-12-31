@@ -1,5 +1,7 @@
 """widget to show clipboard history"""
 
+import hashlib
+import os
 import re
 import subprocess
 from concurrent.futures import ThreadPoolExecutor
@@ -13,60 +15,54 @@ from fabric.widgets.label import Label
 from fabric.widgets.scrolledwindow import ScrolledWindow
 from fabric.widgets.wayland import WaylandWindow as Window
 from gi.repository import Gdk, GdkPixbuf, GLib  # type: ignore
+from loguru import logger
 from rapidfuzz.process import extract
 
 from custom_widgets.image_rounded import CustomImage
 from utils.helper_functions import truncate
 
+IMAGE_PATTERN = re.compile(r"^[0-9]+\s+\[\[ binary.*(jpg|jpeg|png|bmp)")
+THUMB_WIDTH, THUMB_HEIGHT = 720, 405
+PAGE_SIZE = 30  # rows added at a time
+PRELOAD_DELAY_S = 6  # wait until the shell has finished starting
+THUMB_DIR = os.path.join(GLib.get_user_cache_dir(), "clipboard_thumbs")
+
+
+def _thumb_name(line: str) -> str:
+    return hashlib.sha1(line.encode()).hexdigest() + ".png"
+
 
 class ClipboardButton(Button):
-    """custom button class to store search data in button, easier for search query handling"""
+    """One history entry. Images start as an empty box of the final size."""
 
-    def __init__(
-        self,
-        item_id: str,
-        data: str | GdkPixbuf.Pixbuf,
-        image_extension: str | None = None,
-    ):
-        self.id = item_id
-        self.data = data
-        self.image_extension = image_extension
+    def __init__(self, line: str, on_chosen):
+        self.line = line
+        self.item_id, _, preview = line.partition("\t")
+        self.is_image = bool(IMAGE_PATTERN.match(line))
+        self.requested = False
 
-        if image_extension and isinstance(data, GdkPixbuf.Pixbuf):
-            super().__init__(
-                name="clipboard-element",
-                on_clicked=lambda _btn: self._handle_button_click(
-                    f'bash -c "cliphist decode {item_id} | wl-copy"'
-                ),
-                child=Box(
-                    children=[
-                        CustomImage(
-                            name="clipboard-image", pixbuf=data, size=[720, 405]
-                        )
-                    ],
-                    h_expand=True,
-                    v_expand=True,
-                    h_align="center",
-                    v_align="center",
-                ),
-            )
+        if self.is_image:
+            self.holder = Box(h_align="center", v_align="center")
+            self.holder.set_size_request(THUMB_WIDTH, THUMB_HEIGHT)
+            child, extra = self.holder, {}
         else:
-            text_data = data if isinstance(data, str) else ""
-            super().__init__(
-                name="clipboard-element",
-                child=Label(
-                    label=truncate(text_data.strip(), 70),
-                    h_align="start",
-                ),
-                h_align="fill",
-                h_expand=True,
-                on_clicked=lambda _btn: self._handle_button_click(
-                    f'bash -c "cliphist decode {item_id} | wl-copy"'
-                ),
-            )
+            child = Label(label=truncate(preview.strip(), 70), h_align="start")
+            extra = {"h_align": "fill", "h_expand": True}
 
-    def _handle_button_click(self, cmd: str):
-        exec_shell_command_async(cmd)
+        super().__init__(
+            name="clipboard-element",
+            child=child,
+            on_clicked=lambda _btn: on_chosen(self.item_id),
+            **extra,
+        )
+        self.show_all()
+
+    def set_thumbnail(self, pixbuf: GdkPixbuf.Pixbuf):
+        image = CustomImage(
+            name="clipboard-image", pixbuf=pixbuf, size=[THUMB_WIDTH, THUMB_HEIGHT]
+        )
+        self.holder.add(image)
+        image.show()
 
 
 class ClipboardHistory(Window):
@@ -85,15 +81,16 @@ class ClipboardHistory(Window):
             **kwargs,
         )
         self.is_hidden = True
-        self._generation = 0
+        # one worker: parallel decoding only competes with the UI on a slow CPU
         self._executor = ThreadPoolExecutor(
-            max_workers=8, thread_name_prefix="cliphist"
+            max_workers=1, thread_name_prefix="cliphist"
         )
-        self._pending_buttons: list[tuple[int, str, ClipboardButton]] = []
-        self._flush_scheduled = False
-        self.pattern = re.compile(
-            r"^([0-9]+)\s+\[\[ binary.*(jpg|jpeg|png|bmp)", flags=re.MULTILINE
-        )
+        self._lines: list[str] = []  # full history, newest first
+        self._matches: list[str] = []  # after the search filter
+        self._rows: dict[str, ClipboardButton] = {}  # kept between openings
+        self._limit = PAGE_SIZE
+        self._check_queued = False
+
         self.scrolled_window = ScrolledWindow(
             name="clipboard-history-scrolled-window",
             orientation="h",
@@ -113,10 +110,17 @@ class ClipboardHistory(Window):
         self.content.add(self.scrolled_window)
         self.event_box = EventBox(child=self.content)
         self.event_box.connect("key-release-event", self._handle_key_press)
-        self.elements: dict[str, str] = {}
-        self.buttons_dict: dict[str, ClipboardButton] = {}
         self.add(self.event_box)
-        self._refresh_data()
+
+        adjustment = self.scrolled_window.get_vadjustment()
+        adjustment.connect("value-changed", self._queue_check)
+        self.element_box.connect("size-allocate", self._queue_check)
+        GLib.timeout_add_seconds(PRELOAD_DELAY_S, self._preload)
+
+    def _preload(self):
+        """Refresh the list in the background so opening is never empty."""
+        self._executor.submit(self._fetch_list)
+        return False
 
     def show(self):
         super().show()
@@ -127,141 +131,146 @@ class ClipboardHistory(Window):
             self.toggle_window()
         return True
 
-    def _schedule_flush(self):
-        if self._flush_scheduled:
-            return
-        self._flush_scheduled = True
-        GLib.timeout_add(16, self._flush_pending_buttons)
+    def _choose(self, item_id: str):
+        exec_shell_command_async(f'bash -c "cliphist decode {item_id} | wl-copy"')
+        self.toggle_window()
 
-    def _flush_pending_buttons(self):
-        self._flush_scheduled = False
-        batch = self._pending_buttons[:15]
-        del self._pending_buttons[:15]
+    # ── history list (one subprocess per opening) ──
 
-        for gen, item_id, button in batch:
-            if gen != self._generation:
-                button.destroy()
-                continue
-            self.element_box.add(button)
-            self.buttons_dict[item_id] = button
-            button.show_all()
-
-        if self._pending_buttons:
-            self._schedule_flush()
-        return False
-
-    def _decode_image_pixbuf(self, data: bytes) -> GdkPixbuf.Pixbuf | None:
-        loader = GdkPixbuf.PixbufLoader()
-        loader.write(data)  # type: ignore
-        loader.close()
-        pixbuf = loader.get_pixbuf()
-        if pixbuf is None:
-            return None
-        return pixbuf.scale_simple(720, 405, GdkPixbuf.InterpType.BILINEAR)
-
-    def _process_image_data(self, args: tuple[int, GdkPixbuf.Pixbuf, str, str]):
-        gen, pixbuf, item_id, image_extension = args
-        if gen != self._generation:
-            return
-
-        self.elements[item_id] = f"binary image data {image_extension}"
-        button = ClipboardButton(item_id, pixbuf, image_extension)
-        button.connect("clicked", lambda _btn: self.toggle_window())
-        self._pending_buttons.append((gen, item_id, button))
-        self._schedule_flush()
-
-    def _fetch_image_data(self, gen: int, item_id: str, image_extension: str):
-        if gen != self._generation:
-            return
+    def _fetch_list(self):
         result = subprocess.run(
-            ["cliphist", "decode", item_id],
-            capture_output=True,
-            check=False,
-        )
-        if result.returncode == 0 and result.stdout and gen == self._generation:
-            pixbuf = self._decode_image_pixbuf(result.stdout)
-            if pixbuf is not None and gen == self._generation:
-                GLib.idle_add(
-                    self._process_image_data, (gen, pixbuf, item_id, image_extension)
-                )
-
-    def _process_text_data(self, args: tuple[int, str, str]):
-        gen, data, item_id = args
-        if gen != self._generation:
-            return
-
-        self.elements[item_id] = data
-        button = ClipboardButton(item_id, data)
-        button.connect("clicked", lambda _btn: self.toggle_window())
-        self._pending_buttons.append((gen, item_id, button))
-        self._schedule_flush()
-
-    def _fetch_text_data(self, gen: int, item_id: str):
-        if gen != self._generation:
-            return
-        result = subprocess.run(
-            ["cliphist", "decode", item_id],
+            ["cliphist", "list"],
             capture_output=True,
             text=True,
+            errors="replace",
             check=False,
         )
-        if result.returncode == 0 and result.stdout and gen == self._generation:
-            GLib.idle_add(self._process_text_data, (gen, result.stdout, item_id))
-
-    def _fetch_data(self, gen: int, item_id: str, image_extension: str | None = None):
-        if gen != self._generation:
+        if result.returncode != 0:
+            logger.warning(f"cliphist list failed: {result.stderr}")
             return
-        if image_extension:
-            self._executor.submit(self._fetch_image_data, gen, item_id, image_extension)
+        lines = [line for line in result.stdout.split("\n") if line.strip()]
+        GLib.idle_add(self._set_lines, lines)
+
+        # drop thumbnails of entries that have left the history
+        if os.path.isdir(THUMB_DIR):
+            keep = {_thumb_name(line) for line in lines}
+            for name in os.listdir(THUMB_DIR):
+                if name not in keep:
+                    os.remove(os.path.join(THUMB_DIR, name))
+
+    def _set_lines(self, lines: list[str]):
+        if lines != self._lines:
+            self._lines = lines
+            current = set(lines)
+            for line in list(self._rows):
+                if line not in current:
+                    self._rows.pop(line).destroy()
+            self._apply_filter()
+        if self.is_hidden:  # have the first two images ready too
+            images = [r for r in self.element_box.children if r.is_image]
+            for row in images[:2]:
+                if not row.requested:
+                    row.requested = True
+                    self._executor.submit(self._load_thumbnail, row)
+        return False
+
+    def _apply_filter(self):
+        query = self.search_box.get_text().strip()
+        if query:
+            choices = {line: line.partition("\t")[2] for line in self._lines}
+            found = extract(query, choices, limit=50)
+            matched = {match[2] for match in found if match[1] > 0}
+            self._matches = [line for line in self._lines if line in matched]
         else:
-            self._executor.submit(self._fetch_text_data, gen, item_id)
+            self._matches = self._lines
+        self._render()
 
-    def _fetch_list_data(self, item: str, gen: int):
-        if gen != self._generation or not item.strip():
-            return
+    def _process_search(self, _entry):
+        self._limit = PAGE_SIZE
+        self.scrolled_window.get_vadjustment().set_value(0)
+        self._apply_filter()
 
-        image_extension = None
-        if match := re.match(self.pattern, item):
-            item_id = match[1]
-            image_extension = match[2]
-        else:
-            item_id = item.split("\t", 1)[0]
-
-        GLib.idle_add(self._fetch_data, gen, item_id, image_extension)  # type: ignore
-
-    def _refresh_data(self):
-        self._generation += 1
-        gen = self._generation
-        self._pending_buttons.clear()
-        self.search_box.set_text("")
+    def _render(self):
         for child in list(self.element_box.children):
-            child.destroy()
-        self.elements.clear()
-        self.buttons_dict.clear()
-        exec_shell_command_async(
-            "cliphist list", lambda line, g=gen: self._fetch_list_data(line, g)
-        )
+            self.element_box.remove(child)  # removed, not destroyed
+        for line in self._matches[: self._limit]:
+            row = self._rows.get(line)
+            if row is None:
+                row = self._rows[line] = ClipboardButton(line, self._choose)
+            self.element_box.add(row)
 
-    def _process_search(self, entry):
-        search_query = entry.get_text().strip()
-        if search_query:
-            matches = extract(search_query, self.elements, limit=50)
-            matched_ids = {match[2] for match in matches if match[1] > 0}
-            for item_id, button in self.buttons_dict.items():
-                if item_id in matched_ids:
-                    button.show()
-                else:
-                    button.hide()
-        else:
-            for button in self.buttons_dict.values():
-                button.show()
+    # ── load only what is on screen ──
+
+    def _queue_check(self, *_args):
+        if not self._check_queued:
+            self._check_queued = True
+            GLib.idle_add(self._check_visible)
+
+    def _check_visible(self):
+        self._check_queued = False
+        if self.is_hidden:
+            return False
+        adjustment = self.scrolled_window.get_vadjustment()
+        top = adjustment.get_value()
+        bottom = top + adjustment.get_page_size()
+
+        for row in self.element_box.children:
+            if not row.is_image or row.requested:
+                continue
+            area = row.get_allocation()
+            if area.height > 1 and area.y < bottom and area.y + area.height > top:
+                row.requested = True
+                self._executor.submit(self._load_thumbnail, row)
+
+        near_end = bottom >= adjustment.get_upper() - adjustment.get_page_size()
+        if near_end and self._limit < len(self._matches):
+            self._limit += PAGE_SIZE
+            self._render()
+        return False
+
+    def _load_thumbnail(self, row: ClipboardButton):
+        try:
+            path = os.path.join(THUMB_DIR, _thumb_name(row.line))
+            if os.path.exists(path):
+                pixbuf = GdkPixbuf.Pixbuf.new_from_file(path)
+            else:
+                data = subprocess.run(
+                    ["cliphist", "decode", row.item_id],
+                    capture_output=True,
+                    check=True,
+                ).stdout
+                loader = GdkPixbuf.PixbufLoader()
+                # scale while decoding instead of afterwards
+                loader.connect(
+                    "size-prepared",
+                    lambda ldr, _w, _h: ldr.set_size(THUMB_WIDTH, THUMB_HEIGHT),
+                )
+                loader.write(data)  # type: ignore
+                loader.close()
+                pixbuf = loader.get_pixbuf()
+                os.makedirs(THUMB_DIR, mode=0o700, exist_ok=True)
+                pixbuf.savev(path, "png", [], [])
+            GLib.idle_add(self._show_thumbnail, row, pixbuf)
+        except Exception as exc:
+            logger.warning(f"thumbnail failed for {row.item_id}: {exc}")
+
+    def _show_thumbnail(self, row: ClipboardButton, pixbuf: GdkPixbuf.Pixbuf):
+        if self._rows.get(row.line) is row:  # still part of the history
+            row.set_thumbnail(pixbuf)
+        return False
 
     def toggle_window(self):
         """Toggle the visibility of the clipboard history window."""
         if self.is_hidden:
-            self._refresh_data()
-            self.show()
-            self.grab_focus()
+            self.is_hidden = False
+            self._limit = PAGE_SIZE
+            self.search_box.set_text("")
+            self.scrolled_window.get_vadjustment().set_value(0)
+            self.show()  # previous rows appear at once
+            self._executor.submit(self._fetch_list)
+            self._queue_check()
         else:
+            self.is_hidden = True
             self.hide()
-        self.is_hidden = not self.is_hidden
+            # pick up what was just copied, ready for the next opening
+            GLib.timeout_add(500, self._preload)
