@@ -12,7 +12,7 @@ from gi.repository import GtkLayerShell  # type: ignore
 from custom_widgets.animated_revealer import _cubic_bezier_1d, _rounded_rect_path
 
 EXPAND_MS = 600
-HOLD_MS = 1500  # time for the wallpaper script to finish underneath
+HOLD_MS = 2500  # time for the wallpaper script to finish underneath
 BEZIER = (0.65, 0.0, 0.35, 1.0)
 
 

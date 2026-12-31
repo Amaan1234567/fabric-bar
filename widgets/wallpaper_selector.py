@@ -58,7 +58,8 @@ class WallpaperSelector(Window):
             v_expand=True,
         )
         self.content.set_size_request(
-            self.screen_width, self.preview_target_height - 32  # top margin
+            self.screen_width,
+            self.preview_target_height - 32,  # top margin
         )
 
         home = os.environ.get("HOME", "")
