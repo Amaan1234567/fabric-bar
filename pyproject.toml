@@ -5,7 +5,7 @@ requires-python = ">=3.11"
 dependencies = [
     "fabric @ git+https://github.com/Fabric-Development/fabric.git@b7b0f9975f0cf161ccf81c1adfb181230d553f79",
     "PyGObject==3.50.0",
-    "pycairo==1.29.0",
+    "pycairo==1.29.2",
     "loguru>=0.7.3",
     "dbus-python>=1.5.1",
     "dasbus>=1.7",
