@@ -24,7 +24,7 @@ class GamemodeToggleButton(Button):
         self.get_style_context().add_class("gamemode-off")
         self.set_hexpand(True)
         self.set_vexpand(False)
-        self.set_tooltip_text("set random wallpaper")
+        self.set_tooltip_text("toggle gamemode")
         self.is_on = False
 
         # Add hover cursor
